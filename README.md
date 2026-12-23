@@ -18,7 +18,14 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Recognise Windows, macOS and Linux installers, executable signatures and operating-system disk images.
 - Read available package identity/version metadata from Debian packages and Windows PE version resources; detect ELF and Mach-O architectures.
 - Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
-- Provide storage analytics by drive/category/extension, largest-file reports, a review queue and an audit log.\n- Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.\n- Batch-index image fingerprints and find visually similar image groups across registered roots.\n- Compare inspected audio/video duration and stream metadata to surface possible media duplicates for review.\n- Record best-effort drive identity and capacity, flag changed volume identifiers, and detect reconnects without silently remapping drives.\n- Run static executable/script risk triage without executing files.\n- Export the catalogue and create consistent local SQLite backups.\n- Use a first-run setup status endpoint and Windows launch/build scripts.
+- Provide storage analytics by drive/category/extension, largest-file reports, a review queue and an audit log.
+- Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.
+- Batch-index image fingerprints and find visually similar image groups across registered roots.
+- Compare inspected audio/video duration and stream metadata to surface possible media duplicates for review.
+- Record best-effort drive identity and capacity, flag changed volume identifiers, and detect reconnects without silently remapping drives.
+- Run static executable/script risk triage without executing files.
+- Export the catalogue and create consistent local SQLite backups.
+- Use a first-run setup status endpoint and Windows launch/build scripts.
 
 ## Cross-platform software and OS identification
 
