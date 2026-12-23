@@ -98,7 +98,7 @@ def scan_root(root_id: int, *, job_id: int | None = None, hash_files: bool = Tru
                         VALUES (?,?,?,?,?,?,?,?,'indexed',NULL,?)
                         ON CONFLICT(path) DO UPDATE SET root_id=excluded.root_id,name=excluded.name,extension=excluded.extension,
                         size_bytes=excluded.size_bytes,modified_at=excluded.modified_at,
-                        sha256=CASE WHEN excluded.sha256 IS NOT NULL THEN excluded.sha256 ELSE files.sha256 END,
+                        sha256=excluded.sha256,
                         category=excluded.category,scan_status='indexed',error=NULL,indexed_at=CURRENT_TIMESTAMP,last_seen_job_id=excluded.last_seen_job_id""",
                         (root_id,str(path),path.name,path.suffix.lower(),stat.st_size,stat.st_mtime,digest,classify_file(path),job_id))
                 except OSError as exc:
