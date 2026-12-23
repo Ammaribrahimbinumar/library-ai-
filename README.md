@@ -10,6 +10,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows.
 - Keep separate collections for personal and family libraries.
 - Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
+- List ZIP, TAR, RAR and 7z archive contents without extracting files.
 - Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
 - Provide searchable inventory, storage analytics and a safe activity journal.
 
@@ -42,6 +43,10 @@ LibraryAI's OCR feature uses the free Tesseract engine; installing the Python pa
 5. Check `http://127.0.0.1:8000/api/ocr/status` to see which languages are available.
 
 For normal book cataloguing, use **Identify Book (quick)**. It checks embedded PDF metadata first, then reads selectable text or OCRs the opening pages in small batches. It stops when title and author are identified with sufficient confidence, or after checking the first 12 pages and flags uncertain results for review. It does not OCR the entire book. Use **Full OCR** only when you genuinely need searchable text from the complete PDF. You can choose one or more languages and process every page in the PDF. There is no fixed page-count or PDF-size cap. Large documents can take a long time and require substantial disk space for the saved text; OCR processes one page at a time. OCR results are stored in LibraryAI's local database; the source PDF is never modified.
+
+## Archive inspection
+
+Use **Inspect archive (no extraction)** in File Explorer to list archive members, file sizes, folders and suspicious path-traversal names. ZIP and TAR formats work with Python's standard library. For 7z, install the optional package with `pip install py7zr`; for RAR, install `pip install rarfile` and a compatible unrar backend. LibraryAI only reads the archive directory listing; it never extracts or executes archive contents.
 
 ## Audio and video metadata (optional)
 
