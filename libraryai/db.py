@@ -89,6 +89,17 @@ CREATE TABLE IF NOT EXISTS ai_identifications (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_ai_identifications_file ON ai_identifications(file_id);
+CREATE TABLE IF NOT EXISTS organisation_operations (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ root_id INTEGER NOT NULL REFERENCES roots(id) ON DELETE CASCADE,
+ file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+ source_path TEXT NOT NULL,
+ destination_path TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'moved',
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ undone_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_org_ops_root ON organisation_operations(root_id,created_at);
 CREATE TABLE IF NOT EXISTS scan_jobs (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  root_id INTEGER NOT NULL REFERENCES roots(id) ON DELETE CASCADE,
