@@ -334,17 +334,6 @@ async function runOcr(id){
   alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\\nLanguages: "+d.languages+"\\n\\n"+(d.text_preview||"No text recognised."));
  }catch(e){alert(e.message)}
 }
-\nasync function runOcr(id){
- const languages=prompt("OCR languages: eng, urd, ara. Use + between languages.", "eng+urd+ara");
- if(languages===null)return;
- const pages=Number(prompt("Maximum pages to process (1–25):","10"));
- if(!Number.isInteger(pages)||pages<1||pages>25){alert("Enter a page limit from 1 to 25.");return}
- if(!confirm("Run local OCR on up to "+pages+" pages? The PDF will not be changed."))return;
- try{
-  const d=await api("/api/files/"+id+"/ocr?languages="+encodeURIComponent(languages)+"&max_pages="+pages,{method:"POST"});
-  alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\nLanguages: "+d.languages+"\n\n"+(d.text_preview||"No text recognised."));
- }catch(e){alert(e.message)}
-}
 
 let fileOffset=0;
 async function searchFiles(){
