@@ -18,6 +18,7 @@
 - [x] Local Tesseract OCR API and File Explorer action for English, Urdu and Arabic (external engine install required)
 - [x] Ollama connection and installed-model status
 - [x] Local title/author/publisher/edition/language/category suggestions with confidence scores
+- [x] Quick PDF book identification that stops after confident title/author recognition
 - [x] Local vision-model support for cover and circuit-image identification
 - [ ] Unsorted queue for uncertain results
 
