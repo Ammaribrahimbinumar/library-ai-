@@ -1065,6 +1065,17 @@ async function identifyBook(id){
  }catch(e){alert(e.message)}
 }
 
+
+async function inspectVisual(id){
+ try{
+  const d=await api("/api/files/"+id+"/inspect-image",{method:"POST"});
+  const matches=await api("/api/files/"+id+"/similar-images?threshold=10");
+  let message="Image inspected: "+d.width+" × "+d.height+" "+d.format+"\\nVisual fingerprint saved.\\n";
+  message+=matches.matches.length+" visually similar image(s) found in the already-inspected catalogue.";
+  if(matches.matches.length) message+="\\n\\n"+matches.matches.slice(0,12).map(x=>x.name+" (distance "+x.distance+"/64)\\n"+x.path).join("\\n\\n");
+  alert(message);
+ }catch(e){alert(e.message)}
+}
 async function runAiImage(id){
  const status=await api("/api/ai/ollama");
  if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
@@ -1076,7 +1087,7 @@ async function runAiImage(id){
  try{
   const d=await api("/api/files/"+id+"/identify-image?model="+encodeURIComponent(model.trim()),{method:"POST"});
   const s=d.suggestion;
-  alert("Image AI suggestion (confidence "+Math.round(s.confidence*100)+"%)\\nTitle: "+s.title+"\\nAuthor: "+s.author+"\\nPublisher: "+s.publisher+"\\nLanguage: "+s.language+"\\nCategory: "+s.category+"\\n\\n"+s.reasoning);
+  alert("Image analysis (confidence "+Math.round(s.confidence*100)+"%)\\nImage type: "+(s.image_type||"Unknown")+"\\nCategory: "+(s.category||"Unknown")+"\\nCircuit name: "+(s.circuit_name||"Not identified")+"\\nCircuit type: "+(s.circuit_type||"")+"\\nPurpose: "+(s.circuit_purpose||"")+"\\nMajor components: "+((s.major_components||[]).join(", ")||"Not clear")+"\\nInput / output: "+(s.input_output||"Not clear")+"\\nSuggested filename: "+(s.suggested_filename||s.title||"Needs review")+"\\nVisible labels: "+((s.visible_labels||[]).join(", ")||"None read") +"\\n\\n"+(s.reasoning||""));
  }catch(e){alert(e.message)}
 }
 async function runAiIdentify(id){
@@ -1114,7 +1125,7 @@ async function searchFiles(){
   document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
   document.getElementById("prevFiles").disabled=fileOffset===0;
   document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
-  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="identifyBook('+x.id+')">Identify Book (quick)</button><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Full OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify text</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="runAiImage('+x.id+')">AI Identify Image</button></div>':""))+([".mp3",".wav",".flac",".aac",".ogg",".m4a",".wma",".mp4",".mkv",".avi",".mov",".wmv",".webm",".mpeg",".mpg"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectMedia('+x.id+')">Inspect media</button></div>':"")+([".exe",".dll",".sys",".msi",".msix",".appx",".cab",".wim",".esd",".iso",".img",".vhd",".vhdx",".dmg",".pkg",".appimage",".deb",".rpm",".flatpak",".snap",".run",".bin",".apk",".jar"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectPlatform('+x.id+')">Identify OS / software</button></div>':"")+([ ".zip",".7z",".rar",".tar",".gz",".bz2",".xz",".tgz",".tbz2",".txz" ].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectArchive('+x.id+')">Inspect archive (no extraction)</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="identifyBook('+x.id+')">Identify Book (quick)</button><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Full OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify text</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectVisual('+x.id+')">Inspect image / find similar</button><button class="secondary" onclick="runAiImage('+x.id+')">Identify circuit / image with AI</button></div>':""))+([".mp3",".wav",".flac",".aac",".ogg",".m4a",".wma",".mp4",".mkv",".avi",".mov",".wmv",".webm",".mpeg",".mpg"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectMedia('+x.id+')">Inspect media</button></div>':"")+([".exe",".dll",".sys",".msi",".msix",".appx",".cab",".wim",".esd",".iso",".img",".vhd",".vhdx",".dmg",".pkg",".appimage",".deb",".rpm",".flatpak",".snap",".run",".bin",".apk",".jar"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectPlatform('+x.id+')">Identify OS / software</button></div>':"")+([ ".zip",".7z",".rar",".tar",".gz",".bz2",".xz",".tgz",".tbz2",".txz" ].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectArchive('+x.id+')">Inspect archive (no extraction)</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
  }catch(e){alert(e.message)}
 }
 document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
