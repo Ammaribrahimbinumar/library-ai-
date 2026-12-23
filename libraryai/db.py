@@ -75,6 +75,17 @@ CREATE TABLE IF NOT EXISTS archive_metadata (
  inspection_status TEXT NOT NULL DEFAULT 'complete',
  error TEXT
 );
+CREATE TABLE IF NOT EXISTS image_metadata (
+ file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+ width INTEGER NOT NULL DEFAULT 0,
+ height INTEGER NOT NULL DEFAULT 0,
+ image_format TEXT NOT NULL DEFAULT '',
+ perceptual_hash TEXT NOT NULL DEFAULT '',
+ inspected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ inspection_status TEXT NOT NULL DEFAULT 'complete',
+ error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_image_metadata_hash ON image_metadata(perceptual_hash);
 CREATE TABLE IF NOT EXISTS media_metadata (
  file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
  metadata_json TEXT NOT NULL,
