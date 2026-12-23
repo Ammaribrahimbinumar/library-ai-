@@ -25,8 +25,10 @@
 ## Milestone 4 — Media, archives and software
 - [x] Audio/video metadata via optional FFprobe
 - [x] Archive listing without automatic extraction (ZIP/TAR built-in; optional 7z/RAR support)
-- [ ] Software publisher/version metadata
-- [ ] ISO metadata and classification
+- [x] Cross-platform package/executable format recognition (Windows, macOS and Linux)
+- [x] Debian package metadata and PE/ELF/Mach-O architecture inspection; optional Windows PE version and RPM metadata readers
+- [x] ISO 9660 volume-label inspection and basic OS-family hints
+- [ ] Deeper MSI/MSIX, macOS PKG/DMG, RPM, Flatpak/Snap and UDF metadata extraction
 - [ ] Executable risk flags (never execute scanned files)
 
 ## Milestone 5 — Safe organisation
