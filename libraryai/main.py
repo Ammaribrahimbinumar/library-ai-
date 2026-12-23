@@ -133,7 +133,8 @@ def list_files(q: str = "", category: str = "", root_id: int | None = None,
     with connect() as db:
         total = db.execute("SELECT COUNT(*) AS n FROM files f" + where, params).fetchone()["n"]
         rows = db.execute("""SELECT f.id,f.root_id,f.path,f.name,f.extension,f.size_bytes,
-            f.modified_at,f.sha256,f.category,f.scan_status,d.title AS document_title,\n            d.author AS document_author,d.language_hint AS document_language,\n            r.label AS root_label,
+            f.modified_at,f.sha256,f.category,f.scan_status,d.title AS document_title,
+            d.author AS document_author,d.language_hint AS document_language,\n            r.label AS root_label,
             r.path AS root_path,c.name AS collection_name
             FROM files f JOIN roots r ON r.id=f.root_id
             JOIN collections c ON c.id=r.collection_id LEFT JOIN document_metadata d ON d.file_id=f.id""" + where +
