@@ -7,6 +7,9 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Catalogue books, PDFs, Urdu/Arabic documents, media, electronics projects, software, games, archives and OS images across multiple drives.
 - Search indexed filenames, paths, extracted PDF text and saved OCR text.
 - Detect exact duplicates using SHA-256 without deleting anything.
+- Review duplicate groups with every copy's full location and a suggested copy to keep; recommendations are heuristic and never delete files.
+- Create directories safely inside registered roots, and delete empty directories only.
+- Preview and build complete or custom folder structures for books, study resources, electronics, software, media and operating-system images.
 - Keep separate collections for personal and family libraries.
 - Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
@@ -57,7 +60,7 @@ uvicorn libraryai.main:app --reload
 
 ## Safety principles
 
-The first release is read-only: it inventories and hashes files, but never renames, moves, deletes, extracts or executes them. Uncertain AI identification will be marked for review rather than guessed. Keep backups before enabling any future organisation tools.
+Scanning and indexing remain read-only. The directory manager can create folders and remove empty folders only; it will not recursively delete files. Folder-structure creation is previewable and preserves existing folders. Duplicate recommendations are heuristic only: LibraryAI never deletes duplicate files. It does not execute installers or scripts, mount disk images, or extract archives. Uncertain AI identification is marked for review rather than guessed.
 
 ## Windows quick start
 
