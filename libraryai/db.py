@@ -60,6 +60,13 @@ CREATE TABLE IF NOT EXISTS document_metadata (
  ocr_analyzed_at TEXT,
  ocr_error TEXT
 );
+CREATE TABLE IF NOT EXISTS archive_metadata (
+ file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+ metadata_json TEXT NOT NULL,
+ inspected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ inspection_status TEXT NOT NULL DEFAULT 'complete',
+ error TEXT
+);
 CREATE TABLE IF NOT EXISTS media_metadata (
  file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
  metadata_json TEXT NOT NULL,
