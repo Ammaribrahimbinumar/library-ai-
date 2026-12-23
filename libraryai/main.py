@@ -118,9 +118,11 @@ def list_files(q: str = "", category: str = "", root_id: int | None = None,
     clauses = []
     params = []
     if q.strip():
-        clauses.append("(f.name LIKE ? OR f.path LIKE ?)")
+        clauses.append("""(f.name LIKE ? OR f.path LIKE ? OR EXISTS (
+            SELECT 1 FROM document_metadata d WHERE d.file_id=f.id AND
+            (d.title LIKE ? OR d.author LIKE ? OR d.extracted_text LIKE ? OR d.ocr_text LIKE ?)))""")
         term = "%" + q.strip().replace("%", "\\%").replace("_", "\\_") + "%"
-        params.extend([term, term])
+        params.extend([term, term, term, term, term, term])
     if category.strip():
         clauses.append("f.category = ?")
         params.append(category.strip())
@@ -131,10 +133,10 @@ def list_files(q: str = "", category: str = "", root_id: int | None = None,
     with connect() as db:
         total = db.execute("SELECT COUNT(*) AS n FROM files f" + where, params).fetchone()["n"]
         rows = db.execute("""SELECT f.id,f.root_id,f.path,f.name,f.extension,f.size_bytes,
-            f.modified_at,f.sha256,f.category,f.scan_status,r.label AS root_label,
+            f.modified_at,f.sha256,f.category,f.scan_status,d.title AS document_title,\n            d.author AS document_author,d.language_hint AS document_language,\n            r.label AS root_label,
             r.path AS root_path,c.name AS collection_name
             FROM files f JOIN roots r ON r.id=f.root_id
-            JOIN collections c ON c.id=r.collection_id""" + where +
+            JOIN collections c ON c.id=r.collection_id LEFT JOIN document_metadata d ON d.file_id=f.id""" + where +
             " ORDER BY f.name COLLATE NOCASE LIMIT ? OFFSET ?", params + [limit, offset]).fetchall()
         return {"total": total, "limit": limit, "offset": offset,
                 "items": [dict(row) for row in rows]}
@@ -284,7 +286,7 @@ label{display:block;color:var(--muted);font-size:12px}form{margin-top:12px}.row{
 </section>
 <section class="panel" style="margin-top:16px">
 <div class="row" style="justify-content:space-between"><h3>File Explorer</h3><span class="muted" id="fileCount">Search your indexed catalogue</span></div>
-<div class="row"><input id="fileQuery" placeholder="Search file names or paths…" style="flex:2;min-width:220px">
+<div class="row"><input id="fileQuery" placeholder="Search names, paths or extracted document text…" style="flex:2;min-width:220px">
 <select id="fileCategory" style="flex:1;min-width:180px"><option value="">All file types</option>
 <option value="books_documents">Books & documents</option><option value="images_designs">Images & designs</option>
 <option value="audio">Audio</option><option value="video">Video</option><option value="archives">Archives</option>
