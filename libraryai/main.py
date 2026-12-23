@@ -219,13 +219,13 @@ def get_file_metadata(file_id: int):
         row = db.execute("""SELECT f.id,f.name,f.path,f.size_bytes,f.category,
             d.title,d.author,d.subject,d.keywords,d.page_count,d.language_hint,
             d.extracted_text,d.analyzed_at,d.analysis_status,d.error,
-            d.ocr_status,d.ocr_languages,d.ocr_analyzed_at,d.ocr_error
+            d.ocr_text,d.ocr_status,d.ocr_languages,d.ocr_analyzed_at,d.ocr_error
             FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id WHERE f.id=?""",
             (file_id,)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Indexed file not found")
         result = dict(row)
-        if result.get("extracted_text"):
+        if result.get("ocr_text"):\n            result["ocr_text_preview"] = result["ocr_text"][:1500]\n            del result["ocr_text"]\n        if result.get("extracted_text"):
             result["text_preview"] = result["extracted_text"][:1500]
             del result["extracted_text"]
         return result
