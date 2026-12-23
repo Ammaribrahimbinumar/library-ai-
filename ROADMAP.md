@@ -24,7 +24,7 @@
 
 ## Milestone 4 — Media, archives and software
 - [x] Audio/video metadata via optional FFprobe
-- [ ] Archive listing without automatic extraction
+- [x] Archive listing without automatic extraction (ZIP/TAR built-in; optional 7z/RAR support)
 - [ ] Software publisher/version metadata
 - [ ] ISO metadata and classification
 - [ ] Executable risk flags (never execute scanned files)
