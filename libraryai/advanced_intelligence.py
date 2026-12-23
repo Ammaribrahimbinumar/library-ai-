@@ -210,6 +210,48 @@ def similar_image_groups(threshold: int = 8, limit: int = 3000):
     return {"threshold": threshold, "groups": groups,
             "note": "Perceptual matches can be false positives or miss rotated/cropped variants. Review manually."}
 
+@router.get("/media/similar")
+def similar_media(limit: int = 1000):
+    limit = max(1, min(limit, 3000))
+    with connect() as db:
+        rows = db.execute("""SELECT f.id,f.name,f.path,f.size_bytes,m.metadata_json,r.label AS root_label
+            FROM media_metadata m JOIN files f ON f.id=m.file_id JOIN roots r ON r.id=f.root_id
+            WHERE f.scan_status<>'missing' ORDER BY f.id LIMIT ?""", (limit,)).fetchall()
+    items = []
+    for row in rows:
+        try:
+            meta = json.loads(row["metadata_json"])
+        except (TypeError, ValueError):
+            continue
+        duration = meta.get("duration_seconds")
+        if duration is None:
+            continue
+        streams = meta.get("streams") or []
+        signature = sorted((str(x.get("codec_type","")), str(x.get("codec_name",""))) for x in streams if isinstance(x, dict))
+        items.append({"file_id": row["id"], "name": row["name"], "path": row["path"],
+                      "size_bytes": row["size_bytes"], "root_label": row["root_label"],
+                      "duration": float(duration), "signature": signature})
+    groups, used = [], set()
+    for i, a in enumerate(items):
+        if a["file_id"] in used:
+            continue
+        matches = []
+        for b in items[i+1:]:
+            if b["file_id"] in used:
+                continue
+            delta = abs(a["duration"] - b["duration"])
+            tolerance = max(1.5, min(a["duration"], b["duration"]) * 0.01)
+            if delta <= tolerance and (not a["signature"] or not b["signature"] or a["signature"] == b["signature"]):
+                matches.append({"file_id": b["file_id"], "name": b["name"], "path": b["path"],
+                                "root_label": b["root_label"], "duration_difference_seconds": round(delta, 3)})
+                used.add(b["file_id"])
+        if matches:
+            used.add(a["file_id"])
+            groups.append({"file": {"file_id": a["file_id"], "name": a["name"], "path": a["path"],
+                                    "root_label": a["root_label"]}, "matches": matches})
+    return {"groups": groups, "note": "Duration/stream similarity is a weak candidate signal, not proof of duplicate media. Review manually."}
+
+
 @router.get("/storage/analytics")
 def storage_analytics():
     with connect() as db:
