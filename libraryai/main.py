@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from .config import database_path, host, port
 from .db import connect, initialize_database
 from .scanner import scan_root
+from .document_intelligence import analyze_pdf
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -136,6 +137,56 @@ def list_files(q: str = "", category: str = "", root_id: int | None = None,
             " ORDER BY f.name COLLATE NOCASE LIMIT ? OFFSET ?", params + [limit, offset]).fetchall()
         return {"total": total, "limit": limit, "offset": offset,
                 "items": [dict(row) for row in rows]}
+
+
+@app.post("/api/files/{file_id}/analyze-pdf")
+def analyze_pdf_file(file_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    if row["extension"].lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="Only PDF files can be analyzed by this tool")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root):
+        raise HTTPException(status_code=403, detail="File is outside its registered folder")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Source PDF is unavailable")
+    try:
+        metadata = analyze_pdf(path)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"PDF analysis failed: {str(exc)[:250]}")
+    with connect() as db:
+        db.execute("""INSERT INTO document_metadata
+            (file_id,title,author,subject,keywords,page_count,language_hint,extracted_text,analysis_status,error)
+            VALUES (?,?,?,?,?,?,?,?, 'complete', NULL)
+            ON CONFLICT(file_id) DO UPDATE SET title=excluded.title,author=excluded.author,
+            subject=excluded.subject,keywords=excluded.keywords,page_count=excluded.page_count,
+            language_hint=excluded.language_hint,extracted_text=excluded.extracted_text,
+            analyzed_at=CURRENT_TIMESTAMP,analysis_status='complete',error=NULL""",
+            (file_id,metadata["title"],metadata["author"],metadata["subject"],metadata["keywords"],
+             metadata["page_count"],metadata["language_hint"],metadata["extracted_text"]))
+    return {"file_id": file_id, **{k:v for k,v in metadata.items() if k != "extracted_text"},
+            "text_preview": metadata["extracted_text"][:1500]}
+
+
+@app.get("/api/files/{file_id}/metadata")
+def get_file_metadata(file_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT f.id,f.name,f.path,f.size_bytes,f.category,
+            d.title,d.author,d.subject,d.keywords,d.page_count,d.language_hint,
+            d.extracted_text,d.analyzed_at,d.analysis_status,d.error
+            FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id WHERE f.id=?""",
+            (file_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Indexed file not found")
+        result = dict(row)
+        if result.get("extracted_text"):
+            result["text_preview"] = result["extracted_text"][:1500]
+            del result["extracted_text"]
+        return result
 
 
 @app.get("/api/duplicates")
