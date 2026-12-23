@@ -16,8 +16,8 @@
 
 ## Milestone 3 — Local OCR and AI
 - [x] Local Tesseract OCR API and File Explorer action for English, Urdu and Arabic (external engine install required)
-- [ ] Ollama connection and model status
-- [ ] Local title/author suggestions with confidence scores
+- [x] Ollama connection and installed-model status
+- [x] Local title/author/publisher/edition/language/category suggestions with confidence scores
 - [ ] Cover and circuit-image understanding
 - [ ] Unsorted queue for uncertain results
 
