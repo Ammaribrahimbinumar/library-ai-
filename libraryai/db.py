@@ -141,3 +141,9 @@ def initialize_database() -> None:
         for name, definition in migrations.items():
             if name not in columns:
                 connection.execute(f"ALTER TABLE document_metadata ADD COLUMN {name} {definition}")
+        file_columns = {row["name"] for row in connection.execute("PRAGMA table_info(files)")}
+        if "last_seen_job_id" not in file_columns:
+            connection.execute("ALTER TABLE files ADD COLUMN last_seen_job_id INTEGER")
+        job_columns = {row["name"] for row in connection.execute("PRAGMA table_info(scan_jobs)")}
+        if "cancel_requested" not in job_columns:
+            connection.execute("ALTER TABLE scan_jobs ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0")
