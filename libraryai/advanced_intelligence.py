@@ -233,7 +233,7 @@ def storage_analytics():
 @router.post("/files/{file_id}/rename")
 def safe_rename_file(file_id: int, new_name: str):
     new_name = (new_name or "").strip()
-    if not new_name or new_name in {".", ".."} or Path(new_name).name != new_name or any(ch in new_name for ch in ("/", "\\\\", "\\x00")):
+    if not new_name or new_name in {".", ".."} or Path(new_name).name != new_name or "/" in new_name or chr(92) in new_name or chr(0) in new_name:
         raise HTTPException(status_code=400, detail="Enter a filename only; directory paths are not allowed")
     if len(new_name) > 240:
         raise HTTPException(status_code=400, detail="Filename is too long")
