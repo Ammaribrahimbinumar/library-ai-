@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib
 
 from libraryai import scanner
-from libraryai.db import connect, initialize_database
+from libraryai.db import SCHEMA, connect
 
 
 def test_classify_file():
@@ -26,9 +26,9 @@ def test_scan_is_read_only_and_indexes_files(tmp_path, monkeypatch):
     db_path = tmp_path / "libraryai.db"
 
     monkeypatch.setattr(scanner, "connect", lambda: connect(db_path))
-    initialize_database()
     with connect(db_path) as db:
-        db.execute("INSERT INTO collections(name) VALUES ('Test collection')")
+        db.executescript(SCHEMA)
+        db.execute("INSERT INTO collections(name) VALUES (?)", ("Test collection",))
         db.execute("INSERT INTO roots(collection_id,path,label) VALUES (1,?,?)", (str(root), "Test drive"))
 
     result = scanner.scan_root(1)
@@ -39,4 +39,4 @@ def test_scan_is_read_only_and_indexes_files(tmp_path, monkeypatch):
         row = db.execute("SELECT name,category,sha256 FROM files").fetchone()
         assert row["name"] == "notes.txt"
         assert row["category"] == "books_documents"
-        assert len(row["sha256"]) == 64
+        assert row["sha256"] == hashlib.sha256(b"Do not modify me").hexdigest()
