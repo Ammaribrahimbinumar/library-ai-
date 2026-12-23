@@ -528,7 +528,13 @@ def safe_child(root: Path, relative_path: str) -> Path:
     rel = Path(relative_path)
     if rel.is_absolute() or ".." in rel.parts:
         raise HTTPException(status_code=400, detail="Path must be relative and cannot contain '..'")
-    target = (root / rel).resolve()
+    candidate = root / rel
+    current = root
+    for part in rel.parts:
+        current = current / part
+        if current.is_symlink():
+            raise HTTPException(status_code=400, detail="Symbolic-link paths are not allowed for directory operations")
+    target = candidate.resolve()
     if target == root or not target.is_relative_to(root):
         raise HTTPException(status_code=400, detail="Cannot operate on the registered root itself")
     return target
