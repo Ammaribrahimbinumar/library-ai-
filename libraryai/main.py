@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from .config import database_path, host, port
 from .db import connect, initialize_database
 from .scanner import scan_root
-from .document_intelligence import analyze_pdf
+from .document_intelligence import analyze_pdf\nfrom .ocr import ocr_pdf, ocr_status
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -172,12 +172,52 @@ def analyze_pdf_file(file_id: int):
             "text_preview": metadata["extracted_text"][:1500]}
 
 
+@app.get("/api/ocr/status")
+def get_ocr_status():
+    return ocr_status()
+
+
+@app.post("/api/files/{file_id}/ocr")
+def run_file_ocr(file_id: int, languages: str = "eng+urd+ara", max_pages: int = 10):
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    if row["extension"].lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="OCR currently supports PDF files only")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root):
+        raise HTTPException(status_code=403, detail="File is outside its registered folder")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Source PDF is unavailable")
+    try:
+        result = ocr_pdf(path, languages=languages, max_pages=max_pages)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"OCR failed: {str(exc)[:250]}")
+    with connect() as db:
+        db.execute("""INSERT INTO document_metadata
+            (file_id,ocr_text,ocr_status,ocr_languages,ocr_analyzed_at,ocr_error)
+            VALUES (?,?, 'complete', ?, CURRENT_TIMESTAMP, NULL)
+            ON CONFLICT(file_id) DO UPDATE SET ocr_text=excluded.ocr_text,
+            ocr_status='complete',ocr_languages=excluded.ocr_languages,
+            ocr_analyzed_at=CURRENT_TIMESTAMP,ocr_error=NULL""",
+            (file_id,result["ocr_text"],result["languages"]))
+    return {"file_id":file_id, **{k:v for k,v in result.items() if k != "ocr_text"},
+            "text_preview":result["ocr_text"][:2000]}
+
+
 @app.get("/api/files/{file_id}/metadata")
 def get_file_metadata(file_id: int):
     with connect() as db:
         row = db.execute("""SELECT f.id,f.name,f.path,f.size_bytes,f.category,
             d.title,d.author,d.subject,d.keywords,d.page_count,d.language_hint,
-            d.extracted_text,d.analyzed_at,d.analysis_status,d.error
+            d.extracted_text,d.analyzed_at,d.analysis_status,d.error,\n            d.ocr_status,d.ocr_languages,d.ocr_analyzed_at,d.ocr_error
             FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id WHERE f.id=?""",
             (file_id,)).fetchone()
         if row is None:
@@ -281,7 +321,18 @@ async function analyzePdf(id){
  }catch(e){alert(e.message)}
 }
 
-let fileOffset=0;
+async function runOcr(id){
+ const languages=prompt("OCR languages: eng, urd, ara. Use + between languages.", "eng+urd+ara");
+ if(languages===null)return;
+ const pages=Number(prompt("Maximum pages to process (1–25):","10"));
+ if(!Number.isInteger(pages)||pages<1||pages>25){alert("Enter a page limit from 1 to 25.");return}
+ if(!confirm("Run local OCR on up to "+pages+" pages? The PDF will not be changed."))return;
+ try{
+  const d=await api("/api/files/"+id+"/ocr?languages="+encodeURIComponent(languages)+"&max_pages="+pages,{method:"POST"});
+  alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\\nLanguages: "+d.languages+"\\n\\n"+(d.text_preview||"No text recognised."));
+ }catch(e){alert(e.message)}
+}
+\nlet fileOffset=0;
 async function searchFiles(){
  const q=document.getElementById("fileQuery").value;
  const category=document.getElementById("fileCategory").value;
