@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field
 from .config import database_path, host, port
 from .db import connect, initialize_database
 from .scanner import scan_root
-from .document_intelligence import analyze_pdf\nfrom .ocr import ocr_pdf, ocr_status
+from .document_intelligence import analyze_pdf
+from .ocr import ocr_pdf, ocr_status
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -217,7 +218,8 @@ def get_file_metadata(file_id: int):
     with connect() as db:
         row = db.execute("""SELECT f.id,f.name,f.path,f.size_bytes,f.category,
             d.title,d.author,d.subject,d.keywords,d.page_count,d.language_hint,
-            d.extracted_text,d.analyzed_at,d.analysis_status,d.error,\n            d.ocr_status,d.ocr_languages,d.ocr_analyzed_at,d.ocr_error
+            d.extracted_text,d.analyzed_at,d.analysis_status,d.error,
+            d.ocr_status,d.ocr_languages,d.ocr_analyzed_at,d.ocr_error
             FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id WHERE f.id=?""",
             (file_id,)).fetchone()
         if row is None:
@@ -332,7 +334,19 @@ async function runOcr(id){
   alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\\nLanguages: "+d.languages+"\\n\\n"+(d.text_preview||"No text recognised."));
  }catch(e){alert(e.message)}
 }
-\nlet fileOffset=0;
+\nasync function runOcr(id){
+ const languages=prompt("OCR languages: eng, urd, ara. Use + between languages.", "eng+urd+ara");
+ if(languages===null)return;
+ const pages=Number(prompt("Maximum pages to process (1–25):","10"));
+ if(!Number.isInteger(pages)||pages<1||pages>25){alert("Enter a page limit from 1 to 25.");return}
+ if(!confirm("Run local OCR on up to "+pages+" pages? The PDF will not be changed."))return;
+ try{
+  const d=await api("/api/files/"+id+"/ocr?languages="+encodeURIComponent(languages)+"&max_pages="+pages,{method:"POST"});
+  alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\nLanguages: "+d.languages+"\n\n"+(d.text_preview||"No text recognised."));
+ }catch(e){alert(e.message)}
+}
+
+let fileOffset=0;
 async function searchFiles(){
  const q=document.getElementById("fileQuery").value;
  const category=document.getElementById("fileCategory").value;
@@ -343,7 +357,7 @@ async function searchFiles(){
   document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
   document.getElementById("prevFiles").disabled=fileOffset===0;
   document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
-  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Run OCR</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
  }catch(e){alert(e.message)}
 }
 document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
