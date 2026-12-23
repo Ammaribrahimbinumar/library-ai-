@@ -85,3 +85,14 @@ def connect(path: Path | None = None) -> Iterator[sqlite3.Connection]:
 def initialize_database() -> None:
     with connect() as connection:
         connection.executescript(SCHEMA)
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(document_metadata)")}
+        migrations = {
+            "ocr_text": "TEXT NOT NULL DEFAULT ''",
+            "ocr_status": "TEXT NOT NULL DEFAULT 'not_run'",
+            "ocr_languages": "TEXT NOT NULL DEFAULT ''",
+            "ocr_analyzed_at": "TEXT",
+            "ocr_error": "TEXT",
+        }
+        for name, definition in migrations.items():
+            if name not in columns:
+                connection.execute(f"ALTER TABLE document_metadata ADD COLUMN {name} {definition}")
