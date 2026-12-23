@@ -535,10 +535,12 @@ async function inspectMedia(id){
 
 async function identifyBook(id){
  const status=await api("/api/ai/ollama");
- if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
- const defaultModel=status.default_model||status.models[0]||"";
- const model=prompt("Choose a local model. It will examine the opening pages and stop once title and author are identified.",defaultModel);
- if(model===null||!model.trim())return;
+ const defaultModel=status.available?(status.default_model||status.models[0]||""):"";
+ let model="";
+ if(status.available){
+  model=prompt("Choose a local model. It will examine the opening pages and stop once title and author are identified.",defaultModel);
+  if(model===null||!model.trim())return;
+ }
  try{
   const d=await api("/api/files/"+id+"/identify-book?model="+encodeURIComponent(model.trim()),{method:"POST"});
   const s=d.suggestion||{};
