@@ -1,0 +1,182 @@
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+from .config import database_path, host, port
+from .db import connect, initialize_database
+from .scanner import scan_root
+
+app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
+
+
+class CollectionInput(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+
+
+class RootInput(BaseModel):
+    collection_id: int
+    path: str = Field(min_length=1, max_length=2000)
+    label: str = Field(default="", max_length=120)
+
+
+@app.on_event("startup")
+def startup() -> None:
+    initialize_database()
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "app": "LibraryAI", "version": app.version, "database": str(database_path())}
+
+
+@app.get("/api/collections")
+def list_collections():
+    with connect() as db:
+        rows = db.execute("""SELECT c.*, COUNT(DISTINCT r.id) AS roots_count,
+            COUNT(f.id) AS files_count FROM collections c
+            LEFT JOIN roots r ON r.collection_id=c.id LEFT JOIN files f ON f.root_id=r.id
+            GROUP BY c.id ORDER BY c.name""").fetchall()
+        return [dict(row) for row in rows]
+
+
+@app.post("/api/collections")
+def create_collection(payload: CollectionInput):
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Collection name cannot be blank")
+    with connect() as db:
+        try:
+            cursor = db.execute("INSERT INTO collections(name,description) VALUES (?,?)", (name,payload.description.strip()))
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=409, detail="A collection with that name already exists")
+        return {"id": cursor.lastrowid, "name": name}
+
+
+@app.get("/api/roots")
+def list_roots():
+    with connect() as db:
+        rows = db.execute("""SELECT r.*, c.name AS collection_name,
+            (SELECT COUNT(*) FROM files f WHERE f.root_id=r.id) AS files_count
+            FROM roots r JOIN collections c ON c.id=r.collection_id ORDER BY c.name,r.path""").fetchall()
+        return [dict(row) for row in rows]
+
+
+@app.post("/api/roots")
+def add_root(payload: RootInput):
+    path = Path(payload.path).expanduser()
+    if not path.exists() or not path.is_dir():
+        raise HTTPException(status_code=400, detail="Path must be an existing directory")
+    with connect() as db:
+        if not db.execute("SELECT 1 FROM collections WHERE id=?", (payload.collection_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Collection not found")
+        try:
+            cursor = db.execute("INSERT INTO roots(collection_id,path,label) VALUES (?,?,?)",
+                                (payload.collection_id,str(path.resolve()),payload.label.strip()))
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=409, detail="This folder is already registered in the collection")
+        return {"id":cursor.lastrowid,"path":str(path.resolve())}
+
+
+@app.post("/api/roots/{root_id}/scan")
+def scan_registered_root(root_id: int, hash_files: bool = True):
+    try:
+        return scan_root(root_id, hash_files=hash_files)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.get("/api/stats")
+def stats():
+    with connect() as db:
+        total = db.execute("SELECT COUNT(*) AS n,COALESCE(SUM(size_bytes),0) AS bytes FROM files").fetchone()
+        roots = db.execute("SELECT COUNT(*) AS n FROM roots").fetchone()["n"]
+        dups = db.execute("""SELECT COUNT(*) AS groups_count,COALESCE(SUM(copies-1),0) AS extra_copies
+            FROM (SELECT sha256,COUNT(*) AS copies FROM files WHERE sha256 IS NOT NULL
+            GROUP BY sha256 HAVING COUNT(*)>1)""").fetchone()
+        categories = db.execute("SELECT category,COUNT(*) AS count FROM files GROUP BY category ORDER BY count DESC").fetchall()
+        return {"files":total["n"],"bytes":total["bytes"],"roots":roots,
+                "duplicate_groups":dups["groups_count"],"duplicate_extra_copies":dups["extra_copies"],
+                "categories":[dict(row) for row in categories]}
+
+
+@app.get("/api/duplicates")
+def duplicates():
+    with connect() as db:
+        rows = db.execute("""SELECT sha256,COUNT(*) AS copies,SUM(size_bytes) AS total_bytes,
+            GROUP_CONCAT(path,char(10)) AS paths FROM files WHERE sha256 IS NOT NULL
+            GROUP BY sha256 HAVING COUNT(*)>1 ORDER BY copies DESC,total_bytes DESC""").fetchall()
+        return [dict(row) for row in rows]
+
+
+@app.get("/", response_class=HTMLResponse)
+def dashboard():
+    return HTMLResponse(DASHBOARD)
+
+
+DASHBOARD = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LibraryAI</title><style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141d32;--line:#293651;--muted:#9aabc7;--text:#edf2ff;--accent:#9b8cff;--cyan:#57d8cf}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#202754 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.5 Segoe UI,Arial,sans-serif}
+header{padding:25px 5vw;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:15px}
+.brand{display:flex;gap:12px;align-items:center}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#08111f;font-weight:900;font-size:22px}
+h1{font-size:21px;margin:0}header p,.muted{color:var(--muted);margin:3px 0 0;font-size:13px}.status{border:1px solid #286b64;color:#8de9d7;border-radius:99px;padding:7px 12px;font-size:12px}
+main{max-width:1200px;margin:auto;padding:34px 4vw 60px}.welcome{margin-bottom:24px}.welcome h2{font-size:28px;margin:0 0 5px}.welcome p{color:var(--muted);margin:0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.metric,.panel{background:linear-gradient(160deg,#192440,var(--panel));border:1px solid var(--line);border-radius:16px;padding:19px}
+.metric .value{font-size:27px;font-weight:750;margin-top:7px}.metric .label{font-size:12px;color:var(--muted)}
+.columns{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}.panel h3{margin:0 0 13px;font-size:16px}
+button{background:var(--accent);border:0;color:#0b1020;font-weight:700;padding:10px 14px;border-radius:9px;cursor:pointer}button.secondary{background:#293957;color:var(--text)}
+input,select{width:100%;background:#0c1425;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px;margin:5px 0 12px}
+label{display:block;color:var(--muted);font-size:12px}form{margin-top:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.empty{color:var(--muted);padding:12px 0}
+.note{margin-top:17px;padding:13px 15px;border:1px solid #62562e;background:#292415;border-radius:10px;color:#f1d99a;font-size:13px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}@media(max-width:480px){header{align-items:flex-start;flex-direction:column}.metric{padding:13px}.metric .value{font-size:21px}}
+</style></head><body>
+<header><div class="brand"><div class="logo">L</div><div><h1>LibraryAI</h1><p>Your private, intelligent digital library</p></div></div><div class="status">● Running locally</div></header>
+<main><section class="welcome"><h2>Your library, in one place.</h2><p>Build one searchable catalogue across books, drives, media and projects.</p></section>
+<section class="grid">
+<div class="metric"><div class="label">INDEXED FILES</div><div class="value" id="files">—</div></div>
+<div class="metric"><div class="label">REGISTERED FOLDERS</div><div class="value" id="rootsCount">—</div></div>
+<div class="metric"><div class="label">DUPLICATE GROUPS</div><div class="value" id="dups">—</div></div>
+<div class="metric"><div class="label">CATALOGUED SIZE</div><div class="value" id="size">—</div></div>
+</section><section class="columns">
+<div class="panel"><h3>Collections</h3><div id="collections" class="empty">Loading…</div>
+<form id="collectionForm"><label>NEW COLLECTION NAME</label><input id="collectionName" placeholder="e.g. Personal Library" required maxlength="80">
+<label>DESCRIPTION (OPTIONAL)</label><input id="collectionDesc" placeholder="Books, notes and study material"><button type="submit">Create collection</button></form></div>
+<div class="panel"><h3>Register a folder or drive</h3><p class="muted">Registration does not scan or change files.</p>
+<form id="rootForm"><label>COLLECTION</label><select id="collectionSelect" required></select><label>FOLDER PATH</label><input id="rootPath" placeholder="e.g. E:\\Books" required>
+<label>LABEL (OPTIONAL)</label><input id="rootLabel" placeholder="Uncle's external SSD"><button type="submit">Register folder</button></form><div id="rootList" class="muted"></div></div>
+</section><section class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>Duplicate detection</h3><button class="secondary" id="refreshDuplicates">Refresh</button></div>
+<div id="duplicateList" class="empty">Scan a folder to identify exact duplicates. No files are ever deleted automatically.</div></section>
+<div class="note">Safety first: the current scanner only inventories and hashes files. It never renames, moves, deletes, extracts or executes anything.</div>
+</main>
+<script>
+const fmt=n=>new Intl.NumberFormat().format(n||0);
+const bytes=n=>{if(!n)return "0 B";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(1)+" "+u[i]};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(url,opts){const r=await fetch(url,{headers:{"Content-Type":"application/json"},...opts});const d=await r.json();if(!r.ok)throw Error(d.detail||"Request failed");return d}
+async function load(){const values=await Promise.all([api("/api/stats"),api("/api/collections"),api("/api/roots")]);const s=values[0],c=values[1],r=values[2];
+document.getElementById("files").textContent=fmt(s.files);document.getElementById("rootsCount").textContent=fmt(s.roots);document.getElementById("dups").textContent=fmt(s.duplicate_groups);document.getElementById("size").textContent=bytes(s.bytes);
+document.getElementById("collections").innerHTML=c.length?c.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+fmt(x.files_count)+' files · '+fmt(x.roots_count)+' folders</div></div>').join(""):'<div class="empty">Create a collection to get started.</div>';
+document.getElementById("collectionSelect").innerHTML=c.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
+document.getElementById("rootList").innerHTML=r.length?r.map(x=>'<div class="item">'+esc(x.label||x.path)+' <span class="muted">· '+esc(x.collection_name)+' · '+fmt(x.files_count)+' files</span><div style="margin-top:7px"><button class="secondary" onclick="scanRoot('+x.id+')">Scan folder</button></div></div>').join(""):'No folders registered yet.'}
+async function scanRoot(id){if(!confirm("Start a read-only inventory and SHA-256 scan? Large drives can take a long time."))return;try{const d=await api("/api/roots/"+id+"/scan",{method:"POST"});alert("Scan complete. Files: "+d.files_seen+"; errors: "+d.errors);await load();await loadDuplicates()}catch(e){alert(e.message)}}
+document.getElementById("collectionForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/collections",{method:"POST",body:JSON.stringify({name:document.getElementById("collectionName").value,description:document.getElementById("collectionDesc").value})});e.target.reset();await load()}catch(x){alert(x.message)}};
+document.getElementById("rootForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/roots",{method:"POST",body:JSON.stringify({collection_id:Number(document.getElementById("collectionSelect").value),path:document.getElementById("rootPath").value,label:document.getElementById("rootLabel").value})});document.getElementById("rootPath").value="";document.getElementById("rootLabel").value="";await load()}catch(x){alert(x.message)}};
+async function loadDuplicates(){const d=await api("/api/duplicates");document.getElementById("duplicateList").innerHTML=d.length?d.slice(0,25).map(x=>'<div class="item"><strong>'+fmt(x.copies)+' identical copies</strong><div class="muted">'+bytes(x.total_bytes)+' total · SHA-256 '+esc(x.sha256.slice(0,16))+'…</div><pre style="white-space:pre-wrap;color:#b9c7df;font-size:12px">'+esc(x.paths)+'</pre></div>').join(""):'<div class="empty">No duplicate groups found in the current catalogue.</div>'}
+document.getElementById("refreshDuplicates").onclick=()=>loadDuplicates().catch(e=>alert(e.message));
+load().catch(e=>console.error(e));loadDuplicates().catch(e=>console.error(e));
+</script></body></html>"""
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("libraryai.main:app", host=host(), port=port(), reload=False)
