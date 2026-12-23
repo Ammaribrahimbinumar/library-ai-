@@ -42,6 +42,19 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256);
 CREATE INDEX IF NOT EXISTS idx_files_category ON files(category);
 CREATE INDEX IF NOT EXISTS idx_files_name ON files(name);
+CREATE TABLE IF NOT EXISTS document_metadata (
+ file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+ title TEXT NOT NULL DEFAULT '',
+ author TEXT NOT NULL DEFAULT '',
+ subject TEXT NOT NULL DEFAULT '',
+ keywords TEXT NOT NULL DEFAULT '',
+ page_count INTEGER,
+ language_hint TEXT NOT NULL DEFAULT 'unknown',
+ extracted_text TEXT NOT NULL DEFAULT '',
+ analyzed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ analysis_status TEXT NOT NULL DEFAULT 'complete',
+ error TEXT
+);
 CREATE TABLE IF NOT EXISTS scan_jobs (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  root_id INTEGER NOT NULL REFERENCES roots(id) ON DELETE CASCADE,
