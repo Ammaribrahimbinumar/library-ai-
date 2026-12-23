@@ -32,6 +32,16 @@ class RootInput(BaseModel):
     path: str = Field(min_length=1, max_length=2000)
     label: str = Field(default="", max_length=120)
 
+class DirectoryInput(BaseModel):
+    root_id: int
+    relative_path: str = Field(min_length=1, max_length=2000)
+
+class StructureInput(BaseModel):
+    root_id: int
+    base_path: str = Field(default="", max_length=2000)
+    template: str = Field(default="custom", max_length=40)
+    paths: list[str] = Field(default_factory=list, max_length=200)
+
 
 @app.on_event("startup")
 def startup() -> None:
@@ -476,13 +486,119 @@ def get_file_metadata(file_id: int):
         return result
 
 
+
 @app.get("/api/duplicates")
 def duplicates():
     with connect() as db:
-        rows = db.execute("""SELECT sha256,COUNT(*) AS copies,SUM(size_bytes) AS total_bytes,
-            GROUP_CONCAT(path,char(10)) AS paths FROM files WHERE sha256 IS NOT NULL
-            GROUP BY sha256 HAVING COUNT(*)>1 ORDER BY copies DESC,total_bytes DESC""").fetchall()
-        return [dict(row) for row in rows]
+        groups = db.execute("""SELECT sha256,COUNT(*) AS copies,SUM(size_bytes) AS total_bytes
+            FROM files WHERE sha256 IS NOT NULL GROUP BY sha256 HAVING COUNT(*)>1
+            ORDER BY copies DESC,total_bytes DESC""").fetchall()
+        result = []
+        for group in groups:
+            rows = db.execute("""SELECT f.id,f.name,f.path,f.size_bytes,f.modified_at,
+                r.path AS root_path,r.label AS root_label,r.is_available,c.name AS collection_name
+                FROM files f JOIN roots r ON r.id=f.root_id JOIN collections c ON c.id=r.collection_id
+                WHERE f.sha256=? ORDER BY r.is_available DESC,f.path COLLATE NOCASE""",
+                (group["sha256"],)).fetchall()
+            files = [dict(row) for row in rows]
+            def score(item):
+                p = item["path"].replace(chr(92), "/").lower()
+                avoid = ("/downloads/", "/temp/", "/tmp/", "/cache/", "/recycle")
+                return (100 if item["is_available"] else 0) + (10 if item["root_label"] else 0) + (5 if len(Path(item["name"]).stem)>3 else 0) - (30 if any(x in p for x in avoid) else 0) - len(p)/10000
+            keep = max(files, key=score)
+            result.append({"sha256":group["sha256"],"copies":group["copies"],
+                "total_bytes":group["total_bytes"],"files":files,
+                "recommended_keep_id":keep["id"],"recommended_keep_path":keep["path"],
+                "recommendation_reason":"Heuristic suggestion: prioritises an available registered drive and avoids obvious temporary/cache locations. Review before making changes."})
+        return result
+
+
+def registered_root(root_id: int) -> Path:
+    with connect() as db:
+        row = db.execute("SELECT path FROM roots WHERE id=?", (root_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Registered folder not found")
+    root = Path(row["path"]).expanduser().resolve()
+    if not root.is_dir():
+        raise HTTPException(status_code=409, detail="Registered folder is unavailable")
+    return root
+
+
+def safe_child(root: Path, relative_path: str) -> Path:
+    rel = Path(relative_path)
+    if rel.is_absolute() or ".." in rel.parts:
+        raise HTTPException(status_code=400, detail="Path must be relative and cannot contain '..'")
+    target = (root / rel).resolve()
+    if target == root or not target.is_relative_to(root):
+        raise HTTPException(status_code=400, detail="Cannot operate on the registered root itself")
+    return target
+
+
+@app.post("/api/directories")
+def create_directory(payload: DirectoryInput):
+    root = registered_root(payload.root_id)
+    target = safe_child(root, payload.relative_path)
+    if target.exists() and not target.is_dir():
+        raise HTTPException(status_code=409, detail="A file already exists at this path")
+    target.mkdir(parents=True, exist_ok=True)
+    return {"created": True, "path": str(target)}
+
+
+@app.delete("/api/directories")
+def delete_directory(root_id: int, relative_path: str):
+    root = registered_root(root_id)
+    target = safe_child(root, relative_path)
+    if target.is_symlink() or not target.is_dir():
+        raise HTTPException(status_code=404, detail="Directory not found or unsafe")
+    try:
+        target.rmdir()
+    except OSError:
+        raise HTTPException(status_code=409, detail="Directory is not empty. LibraryAI will not recursively delete its contents.")
+    return {"deleted": True, "path": str(target)}
+
+
+STRUCTURE_TEMPLATES = {
+    "books": ["Books/English","Books/Urdu","Books/Arabic","Books/Unsorted","Notes","Reference"],
+    "electronics": ["Electronics/Projects","Electronics/PCBs","Electronics/Circuit-Diagrams","Electronics/Components","Electronics/Datasheets","Electronics/Unsorted"],
+    "software": ["Software/Windows","Software/macOS","Software/Linux","Software/Android","Software/Drivers","Software/Tools","Software/Unsorted"],
+    "media": ["Media/Movies","Media/Documentaries","Media/Lectures","Media/Quran-Recitation","Media/Audio","Media/Unsorted"],
+    "study": ["Study/O-Level","Study/A-Level","Study/LLB","Study/Computing","Study/Notes","Study/Past-Papers"],
+    "complete": ["Books/English","Books/Urdu","Books/Arabic","Books/Unsorted","Study/Notes","Electronics/Projects","Electronics/PCBs","Electronics/Datasheets","Software/Windows","Software/macOS","Software/Linux","Software/Android","Media/Movies","Media/Documentaries","Media/Lectures","Media/Quran-Recitation","Media/Audio","Archives/Unsorted","OS-Images/Windows","OS-Images/Linux","OS-Images/macOS","Documents/Personal","Documents/Unsorted"]
+}
+
+
+@app.post("/api/structure/preview")
+def preview_structure(payload: StructureInput):
+    root = registered_root(payload.root_id)
+    if payload.template == "custom":
+        paths = payload.paths
+    elif payload.template in STRUCTURE_TEMPLATES:
+        paths = STRUCTURE_TEMPLATES[payload.template]
+    else:
+        raise HTTPException(status_code=400, detail="Unknown folder structure template")
+    folders = []
+    for item in paths:
+        if not item.strip():
+            continue
+        combined = str(Path(payload.base_path) / item) if payload.base_path.strip() else item
+        target = safe_child(root, combined)
+        rel = target.relative_to(root).as_posix()
+        if rel not in [x["path"] for x in folders]:
+            folders.append({"path":rel,"exists":target.is_dir()})
+    return {"root":str(root),"folders":folders,"to_create":sum(not x["exists"] for x in folders)}
+
+
+@app.post("/api/structure/apply")
+def apply_structure(payload: StructureInput):
+    preview = preview_structure(payload)
+    root = Path(preview["root"])
+    created = []
+    for item in preview["folders"]:
+        target = safe_child(root, item["path"])
+        if not target.exists():
+            target.mkdir(parents=True, exist_ok=True)
+            created.append(item["path"])
+    return {"created_count":len(created),"created":created,"already_existed":len(preview["folders"])-len(created)}
 
 
 @app.get("/", response_class=HTMLResponse)
