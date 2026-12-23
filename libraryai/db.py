@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS document_metadata (
  ocr_analyzed_at TEXT,
  ocr_error TEXT
 );
+CREATE TABLE IF NOT EXISTS ai_identifications (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+ model TEXT NOT NULL,
+ result_json TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ai_identifications_file ON ai_identifications(file_id);
 CREATE TABLE IF NOT EXISTS scan_jobs (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  root_id INTEGER NOT NULL REFERENCES roots(id) ON DELETE CASCADE,
