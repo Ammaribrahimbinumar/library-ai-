@@ -14,6 +14,7 @@ from .scanner import scan_root
 from .document_intelligence import analyze_pdf
 from .ocr import ocr_pdf, ocr_status
 from .ollama import ollama_status, identify_document, identify_image
+from .book_identification import identify_book_pdf
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -246,6 +247,33 @@ def identify_file(file_id: int, model: str = ""):
     return {"file_id":file_id,"filename":row["name"],**result}
 
 
+@app.post("/api/files/{file_id}/identify-book")
+def identify_book_file(file_id: int, model: str = ""):
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.name,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    if row["extension"].lower() != ".pdf":
+        raise HTTPException(status_code=400, detail="Only PDF files can be identified as books")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=404, detail="PDF is unavailable inside its registered folder")
+    try:
+        result = identify_book_pdf(path, model=model or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    suggestion = result.get("suggestion", {})
+    with connect() as db:
+        db.execute("INSERT INTO ai_identifications(file_id,model,result_json) VALUES (?,?,?)",
+                   (file_id, result.get("model", "pdf_metadata"),
+                    json.dumps(suggestion, ensure_ascii=False)))
+    return {"file_id": file_id, "filename": row["name"], **result}
+
+
 @app.post("/api/files/{file_id}/identify-image")
 def identify_image_file(file_id: int, model: str = ""):
     with connect() as db:
@@ -396,6 +424,19 @@ async function analyzePdf(id){
  }catch(e){alert(e.message)}
 }
 
+async function identifyBook(id){
+ const status=await api("/api/ai/ollama");
+ if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
+ const defaultModel=status.default_model||status.models[0]||"";
+ const model=prompt("Choose a local model. It will examine the opening pages and stop once title and author are identified.",defaultModel);
+ if(model===null||!model.trim())return;
+ try{
+  const d=await api("/api/files/"+id+"/identify-book?model="+encodeURIComponent(model.trim()),{method:"POST"});
+  const s=d.suggestion||{};
+  alert("Book identification complete\\nTitle: "+(s.title||"Unknown")+"\\nAuthor: "+(s.author||"Unknown")+"\\nPublisher: "+(s.publisher||"Unknown")+"\\nEdition: "+(s.edition||"Unknown")+"\\nConfidence: "+Math.round((s.confidence||0)*100)+"%\\nPages examined: "+d.pages_examined+"\\nMethod: "+d.method+"\\n"+(d.needs_review?"Needs manual review.":""));
+ }catch(e){alert(e.message)}
+}
+
 async function runAiImage(id){
  const status=await api("/api/ai/ollama");
  if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
@@ -445,7 +486,7 @@ async function searchFiles(){
   document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
   document.getElementById("prevFiles").disabled=fileOffset===0;
   document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
-  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Run OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="runAiImage('+x.id+')">AI Identify Image</button></div>':""))+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="identifyBook('+x.id+')">Identify Book (quick)</button><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Full OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify text</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="runAiImage('+x.id+')">AI Identify Image</button></div>':""))+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
  }catch(e){alert(e.message)}
 }
 document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
