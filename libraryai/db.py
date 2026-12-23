@@ -53,7 +53,12 @@ CREATE TABLE IF NOT EXISTS document_metadata (
  extracted_text TEXT NOT NULL DEFAULT '',
  analyzed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  analysis_status TEXT NOT NULL DEFAULT 'complete',
- error TEXT
+ error TEXT,
+ ocr_text TEXT NOT NULL DEFAULT '',
+ ocr_status TEXT NOT NULL DEFAULT 'not_run',
+ ocr_languages TEXT NOT NULL DEFAULT '',
+ ocr_analyzed_at TEXT,
+ ocr_error TEXT
 );
 CREATE TABLE IF NOT EXISTS scan_jobs (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
