@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import json
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -12,6 +13,7 @@ from .db import connect, initialize_database
 from .scanner import scan_root
 from .document_intelligence import analyze_pdf
 from .ocr import ocr_pdf, ocr_status
+from .ollama import ollama_status, identify_document
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -216,6 +218,46 @@ def run_file_ocr(file_id: int, languages: str = "eng+urd+ara"):
             "text_preview":result["ocr_text"][:2000]}
 
 
+@app.get("/api/ai/ollama")
+def get_ollama_status():
+    return ollama_status()
+
+
+@app.post("/api/files/{file_id}/identify")
+def identify_file(file_id: int, model: str = ""):
+    with connect() as db:
+        row = db.execute("""SELECT f.name,d.title,d.author,d.extracted_text,d.ocr_text
+            FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id WHERE f.id=?""",
+            (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    source_text = (row["ocr_text"] or "").strip() or (row["extracted_text"] or "").strip()
+    if not source_text:
+        raise HTTPException(status_code=400, detail="No extracted text. Run PDF information extraction or OCR first.")
+    try:
+        result = identify_document(source_text, model=model or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    with connect() as db:
+        db.execute("INSERT INTO ai_identifications(file_id,model,result_json) VALUES (?,?,?)",
+                   (file_id,result["model"],json.dumps(result["suggestion"],ensure_ascii=False)))
+    return {"file_id":file_id,"filename":row["name"],**result}
+
+
+@app.get("/api/files/{file_id}/identification")
+def get_file_identification(file_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT id,file_id,model,result_json,created_at FROM ai_identifications
+            WHERE file_id=? ORDER BY id DESC LIMIT 1""",(file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404,detail="No AI identification has been saved for this file")
+    result=dict(row)
+    result["suggestion"]=json.loads(result.pop("result_json"))
+    return result
+
+
 @app.get("/api/files/{file_id}/metadata")
 def get_file_metadata(file_id: int):
     with connect() as db:
@@ -329,6 +371,20 @@ async function analyzePdf(id){
  }catch(e){alert(e.message)}
 }
 
+async function runAiIdentify(id){
+ const status=await api("/api/ai/ollama");
+ if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
+ const defaultModel=status.default_model||status.models[0]||"";
+ const model=prompt("Choose a local Ollama model. Installed models:\\n"+status.models.join("\\n"),defaultModel);
+ if(model===null)return;
+ if(!model.trim()){alert("Enter a model name.");return}
+ if(!confirm("Ask the local model to identify this document? Suggestions are saved separately and will not rename or modify files."))return;
+ try{
+  const d=await api("/api/files/"+id+"/identify?model="+encodeURIComponent(model.trim()),{method:"POST"});
+  const s=d.suggestion;
+  alert("AI suggestion (confidence "+Math.round(s.confidence*100)+"%)\\nTitle: "+s.title+"\\nAuthor: "+s.author+"\\nPublisher: "+s.publisher+"\\nEdition: "+s.edition+"\\nLanguage: "+s.language+"\\nCategory: "+s.category+"\\n\\n"+s.reasoning);
+ }catch(e){alert(e.message)}
+}
 async function runOcr(id){
  const languages=prompt("OCR languages: eng, urd, ara. Use + between languages.", "eng+urd+ara");
  if(languages===null)return;
@@ -350,7 +406,7 @@ async function searchFiles(){
   document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
   document.getElementById("prevFiles").disabled=fileOffset===0;
   document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
-  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Run OCR</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Run OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
  }catch(e){alert(e.message)}
 }
 document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
