@@ -55,6 +55,6 @@ def ocr_pdf(path: Path, languages: str = "eng+urd+ara", max_pages: int = 10) -> 
             pix = document.load_page(index).get_pixmap(dpi=180, alpha=False)
             image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
             text = pytesseract.image_to_string(image, lang="+".join(requested), config="--psm 3")
-            recognised.append(f"--- Page {index + 1} ---\\n{text.strip()}")
-    return {"ocr_text": "\\n\\n".join(recognised).strip(), "pages_processed": count,
+            recognised.append(f"--- Page {index + 1} ---\n{text.strip()}")
+    return {"ocr_text": "\n\n".join(recognised).strip(), "pages_processed": count,
             "total_pages": page_total, "languages": "+".join(requested), "truncated": count < page_total}
