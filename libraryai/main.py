@@ -270,6 +270,17 @@ document.getElementById("rootForm").onsubmit=async e=>{e.preventDefault();try{aw
 async function loadDuplicates(){const d=await api("/api/duplicates");document.getElementById("duplicateList").innerHTML=d.length?d.slice(0,25).map(x=>'<div class="item"><strong>'+fmt(x.copies)+' identical copies</strong><div class="muted">'+bytes(x.total_bytes)+' total · SHA-256 '+esc(x.sha256.slice(0,16))+'…</div><pre style="white-space:pre-wrap;color:#b9c7df;font-size:12px">'+esc(x.paths)+'</pre></div>').join(""):'<div class="empty">No duplicate groups found in the current catalogue.</div>'}
 document.getElementById("refreshDuplicates").onclick=()=>loadDuplicates().catch(e=>alert(e.message));
 
+
+async function analyzePdf(id){
+ if(!confirm("Read PDF metadata and extract a short text sample? The original PDF will not be changed."))return;
+ try{
+  const d=await api("/api/files/"+id+"/analyze-pdf",{method:"POST"});
+  alert("PDF analysis complete\nTitle: "+(d.title||"Not embedded")+
+   "\nAuthor: "+(d.author||"Not embedded")+"\nPages: "+d.page_count+
+   "\nLanguage hint: "+d.language_hint);
+ }catch(e){alert(e.message)}
+}
+
 let fileOffset=0;
 async function searchFiles(){
  const q=document.getElementById("fileQuery").value;
@@ -281,7 +292,7 @@ async function searchFiles(){
   document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
   document.getElementById("prevFiles").disabled=fileOffset===0;
   document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
-  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div></div>').join(""):'<div class="empty">No matching indexed files.</div>';
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
  }catch(e){alert(e.message)}
 }
 document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
