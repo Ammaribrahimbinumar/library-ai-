@@ -18,7 +18,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Recognise Windows, macOS and Linux installers, executable signatures and operating-system disk images.
 - Read available package identity/version metadata from Debian packages and Windows PE version resources; detect ELF and Mach-O architectures.
 - Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
-- Provide searchable inventory, storage analytics and a safe activity journal.
+- Provide storage analytics by drive/category/extension, largest-file reports, a review queue and an audit log.\n- Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.\n- Batch-index image fingerprints and find visually similar image groups across registered roots.\n- Record best-effort drive identity and capacity, flag changed volume identifiers, and detect reconnects without silently remapping drives.\n- Run static executable/script risk triage without executing files.\n- Export the catalogue and create consistent local SQLite backups.\n- Use a first-run setup status endpoint and Windows launch/build scripts.
 
 ## Cross-platform software and OS identification
 
@@ -164,3 +164,21 @@ The organisation preview now combines available PDF metadata, extracted text, OC
 The preview also displays a descriptive filename suggestion when reliable title/author metadata exists. **Suggested filenames are not applied**: organisation moves files using their current names, so this feature cannot silently rename a file. Existing destination files are never overwritten, and completed moves remain individually undoable. Language detection from Arabic-script text alone is ambiguous between Urdu and Arabic, so such files are placed in a review folder unless metadata provides a clearer language hint.
 
 All classification runs locally from information already stored in LibraryAI. No external AI service or paid API is required. Ollama suggestions are used only when they have already been generated and saved for a file.
+
+
+## Advanced intelligence, backups and maintenance
+
+The **Advanced intelligence & maintenance** dashboard includes:
+- Storage analytics by registered root, category and extension, plus the 100 largest indexed files.
+- Document fingerprints and near-duplicate book/document comparison. This uses text already extracted or OCRed into the database; it does not reopen PDFs or run OCR. Similarity results are review-only and can include different editions or translations.
+- Batch image fingerprinting and visual similarity groups. These use perceptual hashes and may miss rotated/cropped images or produce false matches.
+- A review queue for missing files, scan errors, unknown categories and PDF/OCR metadata issues.
+- Static security triage for executable/script/installer extensions, macro-enabled Office files and misleading double extensions. This is not antivirus or malware scanning.
+- Best-effort drive identity and capacity checks. A changed OS device identifier is flagged; the app does not silently remap a drive.
+- JSON catalogue export, consistent SQLite database backups in `data/backups/`, and an audit log.
+
+See [advanced feature documentation](docs/ADVANCED_FEATURES.md) and [first-run setup](docs/SETUP.md).
+
+### Windows launch and build
+
+Double-click `start_libraryai.bat` to create/use the local virtual environment, install requirements and launch LibraryAI. To create an initial PyInstaller onedir build, run `build_windows.bat`. This is not a signed installer and still needs Windows smoke testing. Native macOS/Linux packaged builds are not yet provided.
