@@ -20,10 +20,13 @@ from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
 from .organizer import destination_for, suggested_filename
 from .image_intelligence import inspect_image as inspect_image_file_data, hash_distance, thumbnail_bytes, SUPPORTED_IMAGE_EXTENSIONS
+from .advanced_intelligence import router as advanced_router, initialize_advanced_database
 import shutil
 import threading
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
+
+app.include_router(advanced_router)
 
 
 class CollectionInput(BaseModel):
@@ -54,6 +57,10 @@ class OrganiseInput(BaseModel):
 @app.on_event("startup")
 def startup() -> None:
     initialize_database()
+    initialize_advanced_database()
+    # Recover jobs left active by a previous process; no source files are touched.
+    from .advanced_intelligence import recover_stale_scans
+    recover_stale_scans()
 
 
 @app.get("/api/health")
