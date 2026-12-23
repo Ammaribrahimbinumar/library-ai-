@@ -9,7 +9,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows.
 - Detect exact duplicates using SHA-256 without deleting anything.
 - Keep separate collections for personal and family libraries.
 - Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).
-- Add optional local Ollama AI enrichment in a later milestone.
+- Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
 - Provide searchable inventory, storage analytics and a safe activity journal.
 
 ## Safety principles
@@ -40,7 +40,7 @@ LibraryAI's OCR feature uses the free Tesseract engine; installing the Python pa
 4. Restart the LibraryAI server.
 5. Check `http://127.0.0.1:8000/api/ocr/status` to see which languages are available.
 
-In File Explorer, use **Run OCR** on a PDF. You can choose one or more languages and process every page in the PDF. There is no fixed page-count or PDF-size cap. Large documents can take a long time and require substantial disk space for the saved text; OCR processes one page at a time. OCR results are stored in LibraryAI's local database; the source PDF is never modified.
+For normal book cataloguing, use **Identify Book (quick)**. It checks embedded PDF metadata first, then reads selectable text or OCRs the opening pages in small batches. It stops when title and author are identified with sufficient confidence, or after checking the first 12 pages and flags uncertain results for review. It does not OCR the entire book. Use **Full OCR** only when you genuinely need searchable text from the complete PDF. You can choose one or more languages and process every page in the PDF. There is no fixed page-count or PDF-size cap. Large documents can take a long time and require substantial disk space for the saved text; OCR processes one page at a time. OCR results are stored in LibraryAI's local database; the source PDF is never modified.
 
 ## Local AI with Ollama (optional)
 
@@ -50,7 +50,7 @@ LibraryAI can use a locally running Ollama model to suggest document titles, aut
 2. Download a model that fits your computer's memory, for example with `ollama pull qwen2.5:3b`.
 3. Keep Ollama running.
 4. Open `http://127.0.0.1:8000/api/ai/ollama` to check the connection and installed models.
-5. In File Explorer, first extract PDF text or run OCR, then choose **AI Identify**.
+5. In File Explorer, choose **Identify Book (quick)** to identify a book from the opening pages, or **AI Identify text** if you already have extracted text.
 
 You can set `LIBRARYAI_OLLAMA_MODEL` to choose a default model and `LIBRARYAI_OLLAMA_URL` to change the local Ollama address. For image understanding, install a vision-capable model such as `qwen2.5vl:3b`; a text-only model cannot analyse covers or circuit images. File Explorer offers **AI Identify** for PDFs and **AI Identify Image** for supported image files. AI suggestions are stored separately and never automatically overwrite metadata, rename files or move files. A confidence score is provided, but suggestions still need human review.
 
@@ -64,7 +64,7 @@ See [ROADMAP.md](ROADMAP.md) and [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Status
 
-Initial foundation: dashboard, SQLite schema, collection/root registration, read-only scanner and duplicate reporting. Local OCR and full-text PDF search are implemented; local AI and reversible file organisation are planned milestones.
+Implemented foundation: dashboard, SQLite schema, collection/root registration, read-only scanner, duplicate reporting, PDF extraction, full-document OCR, and local Ollama text/image identification. Quick book identification checks metadata and opening pages, stopping early when confidence is sufficient.
 
 ## License
 
