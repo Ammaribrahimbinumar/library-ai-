@@ -1,6 +1,6 @@
 # LibraryAI
 
-A free, local-first digital library and multi-drive asset organiser for Windows.
+A free, local-first digital library and multi-drive asset organiser for Windows, macOS and Linux.
 
 ## What it will do
 
@@ -11,8 +11,49 @@ A free, local-first digital library and multi-drive asset organiser for Windows.
 - Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
 - List ZIP, TAR, RAR and 7z archive contents without extracting files.
+- Recognise Windows, macOS and Linux installers, executable signatures and operating-system disk images.
+- Read available package identity/version metadata from Debian packages and Windows PE version resources; detect ELF and Mach-O architectures.
 - Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
 - Provide searchable inventory, storage analytics and a safe activity journal.
+
+## Cross-platform software and OS identification
+
+The **Identify OS / software** action recognises common formats across all three desktop platforms:
+
+| Platform | Formats and examples |
+|---|---|
+| Windows | EXE, DLL, SYS, MSI, MSIX, APPX, CAB, WIM, ESD and ISO |
+| macOS | DMG, PKG, Mach-O binaries and APP bundle metadata (Info.plist) |
+| Linux | DEB, RPM, AppImage, Flatpak, Snap, ELF binaries and Linux ISO labels |
+| Shared / virtual media | ISO, IMG, VHD and VHDX |
+
+LibraryAI reads file signatures and embedded metadata only. It does not launch executables, install packages, mount disk images or modify source files. It can read Debian package control fields, detect PE/ELF/Mach-O formats and architectures, inspect Apple disk-image/package signatures, and read Windows PE version resources when the optional `pefile` package is installed. RPM header reading requires optional `rpmfile`. Some installer formats expose little or no metadata without platform-specific tools; those are identified by format and marked as incomplete rather than guessed. ISO volume-label classification currently covers ISO 9660; UDF-only images may need further support.
+
+Optional metadata readers:
+
+```bash
+python -m pip install pefile rpmfile
+```
+
+macOS `.app` bundle metadata can be read from its `Contents/Info.plist` without launching the app. The bundle must be inside a registered library root.
+
+### Run the core app
+
+**Windows PowerShell**
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+uvicorn libraryai.main:app --reload
+```
+
+**macOS / Linux**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+uvicorn libraryai.main:app --reload
+```
 
 ## Safety principles
 
