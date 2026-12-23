@@ -10,6 +10,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Review duplicate groups with every copy's full location and a suggested copy to keep; recommendations are heuristic and never delete files.
 - Create directories safely inside registered roots, and delete empty directories only.
 - Preview and build complete or custom folder structures for books, study resources, electronics, software, media and operating-system images.
+- Preview and apply a conservative category-based file organisation plan, with a local operation journal and per-file undo.
 - Keep separate collections for personal and family libraries.
 - Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
@@ -60,7 +61,7 @@ uvicorn libraryai.main:app --reload
 
 ## Safety principles
 
-Scanning and indexing remain read-only. The directory manager can create folders and remove empty folders only; it will not recursively delete files. Folder-structure creation is previewable and preserves existing folders. Duplicate recommendations are heuristic only: LibraryAI never deletes duplicate files. It does not execute installers or scripts, mount disk images, or extract archives. Uncertain AI identification is marked for review rather than guessed.
+Scanning and indexing remain read-only. The directory manager can create folders and remove empty folders only; it will not recursively delete files. Folder-structure creation is previewable and preserves existing folders. Duplicate recommendations are heuristic only: LibraryAI never deletes duplicate files. It does not execute installers or scripts, mount disk images, or extract archives. Uncertain AI identification is marked for review rather than guessed. The organiser moves files only within the same registered root, never overwrites an existing destination, previews planned moves first, and records each move for an undo attempt. Undo refuses to overwrite a file that has appeared at the original location.
 
 ## Windows quick start
 
