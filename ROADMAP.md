@@ -18,7 +18,7 @@
 - [x] Local Tesseract OCR API and File Explorer action for English, Urdu and Arabic (external engine install required)
 - [x] Ollama connection and installed-model status
 - [x] Local title/author/publisher/edition/language/category suggestions with confidence scores
-- [ ] Cover and circuit-image understanding
+- [x] Local vision-model support for cover and circuit-image identification
 - [ ] Unsorted queue for uncertain results
 
 ## Milestone 4 — Media, archives and software
