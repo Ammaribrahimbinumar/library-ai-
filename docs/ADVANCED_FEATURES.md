@@ -1,0 +1,36 @@
+# Advanced LibraryAI features
+
+## Document similarity and duplicate books
+Run Index document fingerprints after extracting PDF text or running OCR. This indexes only text already saved in the local database; it does not reopen PDFs or run OCR. Find similar books/documents compares normalized text and five-token shingles. It can surface exact normalized-text matches and near-identical content even when filenames or PDF bytes differ. Same-title/author matches are also surfaced for review. Similarity is not proof of duplication: editions, translations, revised printings and different scans must be checked manually.
+
+## Storage analytics
+The storage report groups indexed bytes and file counts by registered root, category and extension, and lists the largest files. Missing files are excluded. The catalogue is an inventory, not a live filesystem accounting tool; rescan drives after external changes.
+
+## Review queue
+The review queue surfaces missing/error files, unknown/other categories, PDFs without extracted metadata and document/OCR errors. It is a triage queue, not an AI claim that the file is unsafe or unidentifiable.
+
+## Visual similarity
+Batch fingerprinting generates lightweight perceptual hashes for supported images. Similar-image groups compare already-indexed images. Perceptual matching can miss rotated/cropped versions and can produce false positives. Circuit interpretation still requires a locally installed vision-capable Ollama model and is deliberately user-triggered.
+
+## Drive identity
+Drive refresh records the OS-provided device identifier (st_dev), availability and capacity for each registered root. A changed identifier is flagged instead of silently remapping a root. These IDs are not guaranteed hardware serial numbers and can differ across operating systems, filesystems, permissions or mount configurations. Reconnect detection still depends on the registered path becoming available. If a drive letter or mount point is reassigned, verify the drive contents before scanning.
+
+## Static security review
+Static review flags executable/script/installer extensions, macro-enabled Office files and a few misleading double extensions. It is not antivirus, malware scanning, certificate validation or a safety guarantee. LibraryAI never executes files.
+
+## Backups and audit
+- POST /api/backup/database creates a consistent SQLite backup in data/backups/.
+- GET /api/backup/catalog.json exports catalogue records as JSON.
+- GET /api/audit-log shows advanced maintenance and export events.
+- Keep a copy of database backups on another physical drive. The catalogue export does not include source file contents.
+
+## Packaging
+start_libraryai.bat creates/uses a virtual environment and launches the local server. build_windows.bat uses PyInstaller to create an onedir Windows build. Packaging is an initial build path, not a signed installer; Windows Defender/SmartScreen may still display warnings. A packaged build and cross-platform installers must be smoke-tested on their target operating systems before being called production-ready.
+
+## Known limitations
+- MSI/MSIX, macOS PKG/DMG, RPM, Flatpak/Snap and UDF image parsing remain format-dependent and incomplete. LibraryAI identifies many formats and reads selected static metadata, but it does not unpack or install them.
+- No antivirus engine or online reputation service is included.
+- Drive identity is best-effort, not a cryptographically verified hardware identity.
+- Similarity results are review-only. No duplicate deletion is implemented.
+- Backups are created locally; automatic off-device backup scheduling is not yet implemented.
+- The UI is a local web dashboard. Native desktop installers and macOS/Linux packaged builds still need platform-specific validation.
