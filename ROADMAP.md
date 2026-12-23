@@ -23,7 +23,7 @@
 - [ ] Unsorted queue for uncertain results
 
 ## Milestone 4 — Media, archives and software
-- [ ] Audio/video metadata
+- [x] Audio/video metadata via optional FFprobe
 - [ ] Archive listing without automatic extraction
 - [ ] Software publisher/version metadata
 - [ ] ISO metadata and classification
