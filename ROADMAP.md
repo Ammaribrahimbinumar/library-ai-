@@ -13,6 +13,7 @@
 - [x] PDF metadata and first-page text extraction
 - [x] Image dimensions, in-memory thumbnails and perceptual fingerprints
 - [x] Batch image fingerprinting and similar-image groups
+- [x] Audio/video metadata similarity review (duration and stream signatures)
 - [x] Local OCR for English, Urdu and Arabic
 - [x] Quick book identification and local Ollama document/image suggestions
 - [x] Normalized document fingerprints and near-duplicate book/document review
@@ -22,7 +23,7 @@
 ## Milestone 3 — Storage and safe organisation
 - [x] Storage analytics by root, category and extension
 - [x] Largest-file report
-- [x] Dry-run organisation preview, collision checks, transaction journal and undo
+- [x] Dry-run organisation preview, collision-safe rename/move, transaction journal and undo
 - [x] Directory manager and folder structure templates
 - [x] JSON catalogue export and consistent SQLite database backups
 - [x] Audit log for advanced maintenance events
