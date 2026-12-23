@@ -138,3 +138,12 @@ Scanning a registered folder now runs in a background worker, so the dashboard r
 The scanner reuses an existing SHA-256 hash when file size and modification time are unchanged. After a scan completes successfully, files not seen in that scan are marked `missing`; cancelled scans do not mark unseen files as missing. Progress is committed in batches so it can be read while scanning. A disconnected drive is reported unavailable and can be detected as available again when its registered path returns.
 
 Pause and cancellation are cooperative: a file currently being hashed may finish before the requested action takes effect. This is still an inventory-only scanner; it does not delete or move missing files.
+
+
+## Smart AI-assisted organisation
+
+The organisation preview now combines available PDF metadata, extracted text, OCR text, language hints and the latest saved local-Ollama identification suggestion. It can suggest subject-oriented destinations for Islamic material, electronics resources, study documents, Urdu/Arabic/English books, Quran recitations, lectures, documentaries and movies, while keeping uncertain files in review or unsorted folders.
+
+The preview also displays a descriptive filename suggestion when reliable title/author metadata exists. **Suggested filenames are not applied**: organisation moves files using their current names, so this feature cannot silently rename a file. Existing destination files are never overwritten, and completed moves remain individually undoable. Language detection from Arabic-script text alone is ambiguous between Urdu and Arabic, so such files are placed in a review folder unless metadata provides a clearer language hint.
+
+All classification runs locally from information already stored in LibraryAI. No external AI service or paid API is required. Ollama suggestions are used only when they have already been generated and saved for a file.
