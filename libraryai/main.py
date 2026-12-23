@@ -107,6 +107,37 @@ def stats():
                 "categories":[dict(row) for row in categories]}
 
 
+@app.get("/api/files")
+def list_files(q: str = "", category: str = "", root_id: int | None = None,
+               limit: int = 100, offset: int = 0):
+    """Search the indexed catalogue. This endpoint never touches source files."""
+    limit = max(1, min(limit, 500))
+    offset = max(0, offset)
+    clauses = []
+    params = []
+    if q.strip():
+        clauses.append("(f.name LIKE ? OR f.path LIKE ?)")
+        term = "%" + q.strip().replace("%", "\\%").replace("_", "\\_") + "%"
+        params.extend([term, term])
+    if category.strip():
+        clauses.append("f.category = ?")
+        params.append(category.strip())
+    if root_id is not None:
+        clauses.append("f.root_id = ?")
+        params.append(root_id)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    with connect() as db:
+        total = db.execute("SELECT COUNT(*) AS n FROM files f" + where, params).fetchone()["n"]
+        rows = db.execute("""SELECT f.id,f.root_id,f.path,f.name,f.extension,f.size_bytes,
+            f.modified_at,f.sha256,f.category,f.scan_status,r.label AS root_label,
+            r.path AS root_path,c.name AS collection_name
+            FROM files f JOIN roots r ON r.id=f.root_id
+            JOIN collections c ON c.id=r.collection_id""" + where +
+            " ORDER BY f.name COLLATE NOCASE LIMIT ? OFFSET ?", params + [limit, offset]).fetchall()
+        return {"total": total, "limit": limit, "offset": offset,
+                "items": [dict(row) for row in rows]}
+
+
 @app.get("/api/duplicates")
 def duplicates():
     with connect() as db:
@@ -154,7 +185,21 @@ label{display:block;color:var(--muted);font-size:12px}form{margin-top:12px}.row{
 <div class="panel"><h3>Register a folder or drive</h3><p class="muted">Registration does not scan or change files.</p>
 <form id="rootForm"><label>COLLECTION</label><select id="collectionSelect" required></select><label>FOLDER PATH</label><input id="rootPath" placeholder="e.g. E:\\Books" required>
 <label>LABEL (OPTIONAL)</label><input id="rootLabel" placeholder="Uncle's external SSD"><button type="submit">Register folder</button></form><div id="rootList" class="muted"></div></div>
-</section><section class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>Duplicate detection</h3><button class="secondary" id="refreshDuplicates">Refresh</button></div>
+</section>
+<section class="panel" style="margin-top:16px">
+<div class="row" style="justify-content:space-between"><h3>File Explorer</h3><span class="muted" id="fileCount">Search your indexed catalogue</span></div>
+<div class="row"><input id="fileQuery" placeholder="Search file names or paths…" style="flex:2;min-width:220px">
+<select id="fileCategory" style="flex:1;min-width:180px"><option value="">All file types</option>
+<option value="books_documents">Books & documents</option><option value="images_designs">Images & designs</option>
+<option value="audio">Audio</option><option value="video">Video</option><option value="archives">Archives</option>
+<option value="software_games">Software & games</option><option value="operating_system_images">Operating system images</option>
+<option value="code_projects">Code projects</option><option value="other">Other</option><option value="unknown">Unknown</option></select>
+<button id="searchFiles">Search</button></div>
+<div id="fileResults" class="empty">Search after scanning a folder to browse indexed files.</div>
+<div class="row" style="justify-content:space-between;margin-top:12px"><button class="secondary" id="prevFiles">Previous</button><span class="muted" id="filePage">Page 1</span><button class="secondary" id="nextFiles">Next</button></div>
+</section>
+
+<section class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>Duplicate detection</h3><button class="secondary" id="refreshDuplicates">Refresh</button></div>
 <div id="duplicateList" class="empty">Scan a folder to identify exact duplicates. No files are ever deleted automatically.</div></section>
 <div class="note">Safety first: the current scanner only inventories and hashes files. It never renames, moves, deletes, extracts or executes anything.</div>
 </main>
@@ -173,7 +218,28 @@ document.getElementById("collectionForm").onsubmit=async e=>{e.preventDefault();
 document.getElementById("rootForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/roots",{method:"POST",body:JSON.stringify({collection_id:Number(document.getElementById("collectionSelect").value),path:document.getElementById("rootPath").value,label:document.getElementById("rootLabel").value})});document.getElementById("rootPath").value="";document.getElementById("rootLabel").value="";await load()}catch(x){alert(x.message)}};
 async function loadDuplicates(){const d=await api("/api/duplicates");document.getElementById("duplicateList").innerHTML=d.length?d.slice(0,25).map(x=>'<div class="item"><strong>'+fmt(x.copies)+' identical copies</strong><div class="muted">'+bytes(x.total_bytes)+' total · SHA-256 '+esc(x.sha256.slice(0,16))+'…</div><pre style="white-space:pre-wrap;color:#b9c7df;font-size:12px">'+esc(x.paths)+'</pre></div>').join(""):'<div class="empty">No duplicate groups found in the current catalogue.</div>'}
 document.getElementById("refreshDuplicates").onclick=()=>loadDuplicates().catch(e=>alert(e.message));
-load().catch(e=>console.error(e));loadDuplicates().catch(e=>console.error(e));
+
+let fileOffset=0;
+async function searchFiles(){
+ const q=document.getElementById("fileQuery").value;
+ const category=document.getElementById("fileCategory").value;
+ const params=new URLSearchParams({q,category,limit:"50",offset:String(fileOffset)});
+ try{
+  const d=await api("/api/files?"+params.toString());
+  document.getElementById("fileCount").textContent=fmt(d.total)+" indexed files";
+  document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
+  document.getElementById("prevFiles").disabled=fileOffset===0;
+  document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div></div>').join(""):'<div class="empty">No matching indexed files.</div>';
+ }catch(e){alert(e.message)}
+}
+document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
+document.getElementById("fileQuery").addEventListener("keydown",e=>{if(e.key==="Enter"){fileOffset=0;searchFiles()}});
+document.getElementById("fileCategory").onchange=()=>{fileOffset=0;searchFiles()};
+document.getElementById("prevFiles").onclick=()=>{fileOffset=Math.max(0,fileOffset-50);searchFiles()};
+document.getElementById("nextFiles").onclick=()=>{fileOffset+=50;searchFiles()};
+
+load().catch(e=>console.error(e));loadDuplicates().catch(e=>console.error(e));searchFiles();
 </script></body></html>"""
 
 
