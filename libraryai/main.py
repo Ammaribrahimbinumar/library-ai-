@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from .config import database_path, host, port
@@ -19,6 +19,7 @@ from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIO
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
 from .organizer import destination_for, suggested_filename
+from .image_intelligence import inspect_image as inspect_image_file_data, hash_distance, thumbnail_bytes, SUPPORTED_IMAGE_EXTENSIONS
 import shutil
 import threading
 
@@ -517,6 +518,72 @@ def identify_book_file(file_id: int, model: str = ""):
                    (file_id, result.get("model", "pdf_metadata"),
                     json.dumps(suggestion, ensure_ascii=False)))
     return {"file_id": file_id, "filename": row["name"], **result}
+
+
+
+def _registered_image(file_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT f.id,f.path,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if row["extension"].lower() not in SUPPORTED_IMAGE_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="This file type is not supported as an image")
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=404, detail="Image is unavailable inside its registered folder")
+    return row, path
+
+
+@app.post("/api/files/{file_id}/inspect-image")
+def inspect_image_metadata(file_id: int):
+    row, path = _registered_image(file_id)
+    try:
+        metadata = inspect_image_file_data(path)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    with connect() as db:
+        db.execute("""INSERT INTO image_metadata(file_id,width,height,image_format,perceptual_hash)
+            VALUES (?,?,?,?,?) ON CONFLICT(file_id) DO UPDATE SET width=excluded.width,
+            height=excluded.height,image_format=excluded.image_format,
+            perceptual_hash=excluded.perceptual_hash,inspected_at=CURRENT_TIMESTAMP,
+            inspection_status='complete',error=NULL""",
+            (file_id, metadata["width"], metadata["height"], metadata["format"], metadata["perceptual_hash"]))
+    return {"file_id": file_id, "filename": path.name, **metadata}
+
+
+@app.get("/api/files/{file_id}/similar-images")
+def similar_images(file_id: int, threshold: int = 10):
+    threshold = max(0, min(16, threshold))
+    with connect() as db:
+        current = db.execute("""SELECT im.perceptual_hash,f.id,f.name,f.path,f.root_id
+            FROM image_metadata im JOIN files f ON f.id=im.file_id WHERE im.file_id=?""", (file_id,)).fetchone()
+        if current is None:
+            raise HTTPException(status_code=404, detail="Inspect this image first")
+        rows = db.execute("""SELECT im.perceptual_hash,f.id,f.name,f.path,f.root_id,r.label
+            FROM image_metadata im JOIN files f ON f.id=im.file_id
+            JOIN roots r ON r.id=f.root_id WHERE f.id<>? AND f.scan_status<>'missing'""", (file_id,)).fetchall()
+    matches = []
+    for item in rows:
+        distance = hash_distance(current["perceptual_hash"], item["perceptual_hash"])
+        if distance <= threshold:
+            matches.append({"file_id": item["id"], "name": item["name"], "path": item["path"],
+                            "root_id": item["root_id"], "root_label": item["label"],
+                            "distance": distance, "similarity_percent": round((64-distance)/64*100)})
+    matches.sort(key=lambda item: item["distance"])
+    return {"file_id": file_id, "threshold": threshold, "matches": matches}
+
+
+@app.get("/api/files/{file_id}/thumbnail")
+def get_image_thumbnail(file_id: int):
+    row, path = _registered_image(file_id)
+    try:
+        content = thumbnail_bytes(path)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Thumbnail creation failed: {str(exc)[:200]}")
+    return Response(content=content, media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @app.post("/api/files/{file_id}/identify-image")
