@@ -9,13 +9,13 @@
 - [ ] Automated tests and Windows smoke test
 
 ## Milestone 2 — Search and metadata
-- [ ] Search and filters
-- [ ] PDF metadata and text extraction
+- [x] Search and filters, including extracted PDF/OCR text
+- [x] PDF metadata and first-page text extraction
 - [ ] Image dimensions and thumbnails
 - [ ] Storage analytics and large-file view
 
 ## Milestone 3 — Local OCR and AI
-- [ ] Tesseract OCR for English, Urdu and Arabic
+- [x] Local Tesseract OCR API and File Explorer action for English, Urdu and Arabic (external engine install required)
 - [ ] Ollama connection and model status
 - [ ] Local title/author suggestions with confidence scores
 - [ ] Cover and circuit-image understanding
