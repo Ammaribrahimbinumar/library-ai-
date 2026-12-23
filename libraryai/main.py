@@ -17,6 +17,7 @@ from .ollama import ollama_status, identify_document, identify_image
 from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
+from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -261,6 +262,61 @@ def get_archive_metadata(file_id: int):
     result = dict(row)
     result["metadata"] = json.loads(result.pop("metadata_json"))
     return result
+
+
+
+@app.post("/api/files/{file_id}/inspect-platform")
+def inspect_platform(file_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.name,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    if row["extension"].lower() not in PLATFORM_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Unsupported software or operating-system format")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=404, detail="File is unavailable inside its registered folder")
+    try:
+        metadata = inspect_platform_file(path)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    with connect() as db:
+        db.execute("""INSERT INTO platform_metadata(file_id,metadata_json,inspected_at,inspection_status,error)
+            VALUES (?,?,CURRENT_TIMESTAMP,'complete',NULL)
+            ON CONFLICT(file_id) DO UPDATE SET metadata_json=excluded.metadata_json,
+            inspected_at=CURRENT_TIMESTAMP,inspection_status='complete',error=NULL""",
+            (file_id, json.dumps(metadata, ensure_ascii=False)))
+    return {"file_id": file_id, **metadata}
+
+
+@app.get("/api/files/{file_id}/platform-metadata")
+def get_platform_metadata(file_id: int):
+    with connect() as db:
+        row = db.execute("SELECT metadata_json,inspected_at,inspection_status,error FROM platform_metadata WHERE file_id=?",
+                         (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No platform metadata has been saved for this file")
+    result = dict(row)
+    result["metadata"] = json.loads(result.pop("metadata_json"))
+    return result
+
+
+@app.post("/api/platform/inspect-app-bundle")
+def inspect_macos_app_bundle(root_id: int, relative_path: str):
+    with connect() as db:
+        row = db.execute("SELECT path FROM roots WHERE id=?", (root_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Registered root not found")
+    root = Path(row["path"]).resolve()
+    bundle = (root / relative_path).resolve()
+    if not bundle.is_relative_to(root) or not bundle.is_dir():
+        raise HTTPException(status_code=400, detail="App bundle path must be a directory inside the registered root")
+    try:
+        return inspect_app_bundle(bundle)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
 
 @app.get("/api/media/status")
@@ -514,6 +570,14 @@ async function analyzePdf(id){
 
 
 
+
+async function inspectPlatform(id){
+ try{
+  const d=await api("/api/files/"+id+"/inspect-platform",{method:"POST"});
+  alert("Platform inspection complete\\nPlatform: "+(d.platform||"Unknown")+"\\nType: "+(d.item_type||"Unknown")+"\\nName: "+(d.name||"Not embedded")+"\\nVersion: "+(d.version||"Not embedded")+"\\nPublisher: "+(d.publisher||"Not embedded")+"\\nArchitecture: "+(d.architecture||"Unknown")+"\\nFormat: "+(d.format||d.extension)+"\\nConfidence: "+d.confidence+"\\nSources: "+(d.metadata_source||[]).join(", ")+"\\nNotes: "+(d.notes||[]).join(" "));
+ }catch(e){alert(e.message)}
+}
+
 async function inspectArchive(id){
  try{
   const d=await api("/api/files/"+id+"/inspect-archive",{method:"POST"});
@@ -597,7 +661,7 @@ async function searchFiles(){
   document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
   document.getElementById("prevFiles").disabled=fileOffset===0;
   document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
-  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="identifyBook('+x.id+')">Identify Book (quick)</button><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Full OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify text</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="runAiImage('+x.id+')">AI Identify Image</button></div>':""))+([".mp3",".wav",".flac",".aac",".ogg",".m4a",".wma",".mp4",".mkv",".avi",".mov",".wmv",".webm",".mpeg",".mpg"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectMedia('+x.id+')">Inspect media</button></div>':"")+([ ".zip",".7z",".rar",".tar",".gz",".bz2",".xz",".tgz",".tbz2",".txz" ].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectArchive('+x.id+')">Inspect archive (no extraction)</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="identifyBook('+x.id+')">Identify Book (quick)</button><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Full OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify text</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="runAiImage('+x.id+')">AI Identify Image</button></div>':""))+([".mp3",".wav",".flac",".aac",".ogg",".m4a",".wma",".mp4",".mkv",".avi",".mov",".wmv",".webm",".mpeg",".mpg"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectMedia('+x.id+')">Inspect media</button></div>':"")+([".exe",".dll",".sys",".msi",".msix",".appx",".cab",".wim",".esd",".iso",".img",".vhd",".vhdx",".dmg",".pkg",".appimage",".deb",".rpm",".flatpak",".snap",".run",".bin",".apk",".jar"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectPlatform('+x.id+')">Identify OS / software</button></div>':"")+([ ".zip",".7z",".rar",".tar",".gz",".bz2",".xz",".tgz",".tbz2",".txz" ].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectArchive('+x.id+')">Inspect archive (no extraction)</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
  }catch(e){alert(e.message)}
 }
 document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
