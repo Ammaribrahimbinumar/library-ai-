@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+import io
+from pathlib import Path
+from PIL import Image, ImageOps
+
+
+SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
+
+
+def inspect_image(path: Path) -> dict:
+    """Read basic image metadata and compute a 64-bit difference hash without modifying the source."""
+    try:
+        with Image.open(path) as source:
+            image_format = str(source.format or path.suffix.lstrip(".")).upper()
+            width, height = source.size
+            image = ImageOps.exif_transpose(source).convert("L")
+            image = image.resize((9, 8), Image.Resampling.LANCZOS)
+            pixels = list(image.getdata())
+            bits = []
+            for y in range(8):
+                for x in range(8):
+                    bits.append(1 if pixels[y * 9 + x] > pixels[y * 9 + x + 1] else 0)
+            value = 0
+            for bit in bits:
+                value = (value << 1) | bit
+            return {"width": width, "height": height, "format": image_format,
+                    "perceptual_hash": f"{value:016x}", "aspect_ratio": round(width / height, 4) if height else 0}
+    except Exception as exc:
+        raise ValueError(f"Could not inspect image: {exc}") from exc
+
+
+def hash_distance(first: str, second: str) -> int:
+    try:
+        return (int(first, 16) ^ int(second, 16)).bit_count()
+    except (TypeError, ValueError):
+        return 64
+
+
+def thumbnail_bytes(path: Path, max_size: int = 480) -> bytes:
+    """Create an in-memory JPEG thumbnail; never writes to the source folder."""
+    with Image.open(path) as source:
+        image = ImageOps.exif_transpose(source).convert("RGB")
+        image.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+        output = io.BytesIO()
+        image.save(output, format="JPEG", quality=78, optimize=True)
+        return output.getvalue()
