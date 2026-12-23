@@ -124,3 +124,17 @@ Implemented foundation: dashboard, SQLite schema, collection/root registration, 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Background scanning and drive status
+
+Scanning a registered folder now runs in a background worker, so the dashboard remains responsive. The scan panel reports the job state, files indexed and errors, and provides pause, resume and cancel controls. Scan jobs are available through:
+
+- `POST /api/roots/{root_id}/scan` — start a background scan; returns a job ID.
+- `GET /api/scans/{job_id}` — read live job status and counters.
+- `POST /api/scans/{job_id}/pause`, `/resume`, and `/cancel` — control an active job.
+- `GET /api/drives` — check registered folder and drive availability.
+
+The scanner reuses an existing SHA-256 hash when file size and modification time are unchanged. After a scan completes successfully, files not seen in that scan are marked `missing`; cancelled scans do not mark unseen files as missing. Progress is committed in batches so it can be read while scanning. A disconnected drive is reported unavailable and can be detected as available again when its registered path returns.
+
+Pause and cancellation are cooperative: a file currently being hashed may finish before the requested action takes effect. This is still an inventory-only scanner; it does not delete or move missing files.
