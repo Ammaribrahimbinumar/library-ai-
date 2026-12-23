@@ -16,6 +16,7 @@ from .ocr import ocr_pdf, ocr_status
 from .ollama import ollama_status, identify_document, identify_image
 from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
+from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -219,6 +220,47 @@ def run_file_ocr(file_id: int, languages: str = "eng+urd+ara"):
     return {"file_id":file_id, **{k:v for k,v in result.items() if k != "ocr_text"},
             "text_preview":result["ocr_text"][:2000]}
 
+
+
+
+@app.post("/api/files/{file_id}/inspect-archive")
+def inspect_archive_file(file_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.name,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    if row["extension"].lower() not in ARCHIVE_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="This file is not a supported archive format")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=404, detail="Archive is unavailable inside its registered folder")
+    try:
+        metadata = inspect_archive(path)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    with connect() as db:
+        db.execute("""INSERT INTO archive_metadata(file_id,metadata_json,inspected_at,inspection_status,error)
+            VALUES (?,?,CURRENT_TIMESTAMP,'complete',NULL)
+            ON CONFLICT(file_id) DO UPDATE SET metadata_json=excluded.metadata_json,
+            inspected_at=CURRENT_TIMESTAMP,inspection_status='complete',error=NULL""",
+            (file_id, json.dumps(metadata, ensure_ascii=False)))
+    return {"file_id": file_id, "filename": row["name"], **metadata}
+
+
+@app.get("/api/files/{file_id}/archive-metadata")
+def get_archive_metadata(file_id: int):
+    with connect() as db:
+        row = db.execute("SELECT metadata_json,inspected_at,inspection_status,error FROM archive_metadata WHERE file_id=?",
+                         (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No archive listing has been saved for this file")
+    result = dict(row)
+    result["metadata"] = json.loads(result.pop("metadata_json"))
+    return result
 
 
 @app.get("/api/media/status")
@@ -471,6 +513,16 @@ async function analyzePdf(id){
 }
 
 
+
+async function inspectArchive(id){
+ try{
+  const d=await api("/api/files/"+id+"/inspect-archive",{method:"POST"});
+  const suspicious=(d.members||[]).filter(x=>x.path_traversal_name).length;
+  const preview=(d.members||[]).slice(0,30).map(x=>x.name+" · "+bytes(x.size_bytes)).join("\\n");
+  alert("Archive listing complete (nothing extracted)\\nFormat: "+d.archive_type+"\\nFiles: "+d.file_count+"\\nFolders: "+d.directory_count+"\\nUncompressed size: "+bytes(d.total_uncompressed_bytes)+"\\nPath-traversal names: "+suspicious+"\\n\\nFirst entries:\\n"+preview);
+ }catch(e){alert(e.message)}
+}
+
 async function inspectMedia(id){
  const status=await api("/api/media/status");
  if(!status.available){alert("FFprobe is not installed or not on PATH. Install FFmpeg, add its bin folder to PATH, and restart LibraryAI.");return}
@@ -543,7 +595,7 @@ async function searchFiles(){
   document.getElementById("filePage").textContent="Showing "+(d.total?fileOffset+1:0)+"–"+Math.min(fileOffset+d.items.length,d.total)+" of "+fmt(d.total);
   document.getElementById("prevFiles").disabled=fileOffset===0;
   document.getElementById("nextFiles").disabled=fileOffset+50>=d.total;
-  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="identifyBook('+x.id+')">Identify Book (quick)</button><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Full OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify text</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="runAiImage('+x.id+')">AI Identify Image</button></div>':""))+([".mp3",".wav",".flac",".aac",".ogg",".m4a",".wma",".mp4",".mkv",".avi",".mov",".wmv",".webm",".mpeg",".mpg"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectMedia('+x.id+')">Inspect media</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
+  document.getElementById("fileResults").innerHTML=d.items.length?d.items.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.category)+' · '+bytes(x.size_bytes)+' · '+esc(x.collection_name)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div>'+(x.extension.toLowerCase()===".pdf"?'<div style="margin-top:7px"><button class="secondary" onclick="identifyBook('+x.id+')">Identify Book (quick)</button><button class="secondary" onclick="analyzePdf('+x.id+')">Extract PDF information</button><button class="secondary" onclick="runOcr('+x.id+')">Full OCR</button><button class="secondary" onclick="runAiIdentify('+x.id+')">AI Identify text</button></div>':([".jpg",".jpeg",".png",".webp",".bmp",".tif",".tiff"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="runAiImage('+x.id+')">AI Identify Image</button></div>':""))+([".mp3",".wav",".flac",".aac",".ogg",".m4a",".wma",".mp4",".mkv",".avi",".mov",".wmv",".webm",".mpeg",".mpg"].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectMedia('+x.id+')">Inspect media</button></div>':"")+([ ".zip",".7z",".rar",".tar",".gz",".bz2",".xz",".tgz",".tbz2",".txz" ].includes(x.extension.toLowerCase())?'<div style="margin-top:7px"><button class="secondary" onclick="inspectArchive('+x.id+')">Inspect archive (no extraction)</button></div>':"")+'</div>').join(""):'<div class="empty">No matching indexed files.</div>';
  }catch(e){alert(e.message)}
 }
 document.getElementById("searchFiles").onclick=()=>{fileOffset=0;searchFiles()};
