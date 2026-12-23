@@ -1,4 +1,5 @@
 from pathlib import Path
+import hashlib
 
 from libraryai import scanner
 from libraryai.db import connect, initialize_database
@@ -14,7 +15,7 @@ def test_classify_file():
 def test_sha256_file(tmp_path):
     sample = tmp_path / "sample.txt"
     sample.write_text("LibraryAI", encoding="utf-8")
-    assert scanner.sha256_file(sample) == "f4f7c9b5f7a9fcb4e91a6e7bce1c5a4c2e3b6e7f0f5e4d7e9c3b2a1f0d8c7b6a" or len(scanner.sha256_file(sample)) == 64
+    assert scanner.sha256_file(sample) == hashlib.sha256(b"LibraryAI").hexdigest()
 
 
 def test_scan_is_read_only_and_indexes_files(tmp_path, monkeypatch):
