@@ -225,7 +225,10 @@ def get_file_metadata(file_id: int):
         if row is None:
             raise HTTPException(status_code=404, detail="Indexed file not found")
         result = dict(row)
-        if result.get("ocr_text"):\n            result["ocr_text_preview"] = result["ocr_text"][:1500]\n            del result["ocr_text"]\n        if result.get("extracted_text"):
+        if result.get("ocr_text"):
+            result["ocr_text_preview"] = result["ocr_text"][:1500]
+            del result["ocr_text"]
+        if result.get("extracted_text"):
             result["text_preview"] = result["extracted_text"][:1500]
             del result["extracted_text"]
         return result
@@ -331,7 +334,7 @@ async function runOcr(id){
  if(!confirm("Run local OCR on up to "+pages+" pages? The PDF will not be changed."))return;
  try{
   const d=await api("/api/files/"+id+"/ocr?languages="+encodeURIComponent(languages)+"&max_pages="+pages,{method:"POST"});
-  alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\\nLanguages: "+d.languages+"\\n\\n"+(d.text_preview||"No text recognised."));
+  alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\nLanguages: "+d.languages+"\n\n"+(d.text_preview||"No text recognised."));
  }catch(e){alert(e.message)}
 }
 
