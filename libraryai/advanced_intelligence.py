@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 
 from .config import data_directory
 from .db import connect
+from .image_intelligence import inspect_image, SUPPORTED_IMAGE_EXTENSIONS, hash_distance
 
 router = APIRouter(prefix="/api", tags=["advanced-library-intelligence"])
 
@@ -145,6 +146,70 @@ def similar_documents(threshold: float = 0.82, limit: int = 500):
             "note": "Similarity is a review signal. Different editions, translations and scans may be related without being duplicates. Nothing is deleted."}
 
 
+
+@router.post("/images/index-fingerprints")
+def index_image_fingerprints(root_id: int | None = None, limit: int = 10000):
+    limit = max(1, min(limit, 50000))
+    sql = "SELECT f.id,f.path,f.extension,r.path AS root_path FROM files f JOIN roots r ON r.id=f.root_id WHERE f.scan_status<>'missing'"
+    params: list[Any] = []
+    if root_id is not None:
+        sql += " AND f.root_id=?"
+        params.append(root_id)
+    sql += " AND lower(f.extension) IN (" + ",".join("?" for _ in SUPPORTED_IMAGE_EXTENSIONS) + ") ORDER BY f.id LIMIT ?"
+    params.extend(sorted(SUPPORTED_IMAGE_EXTENSIONS))
+    params.append(limit)
+    with connect() as db:
+        rows = db.execute(sql, params).fetchall()
+    indexed, errors = 0, []
+    for row in rows:
+        path, root = Path(row["path"]).resolve(), Path(row["root_path"]).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            continue
+        try:
+            meta = inspect_image(path)
+            with connect() as db:
+                db.execute("""INSERT INTO image_metadata(file_id,width,height,image_format,perceptual_hash)
+                    VALUES (?,?,?,?,?) ON CONFLICT(file_id) DO UPDATE SET width=excluded.width,height=excluded.height,
+                    image_format=excluded.image_format,perceptual_hash=excluded.perceptual_hash,
+                    inspected_at=CURRENT_TIMESTAMP,inspection_status='complete',error=NULL""",
+                    (row["id"], meta["width"], meta["height"], meta["format"], meta["perceptual_hash"]))
+            indexed += 1
+        except Exception as exc:
+            errors.append({"file_id": row["id"], "error": str(exc)[:160]})
+    with connect() as db:
+        _audit(db, "image_fingerprints_indexed", "images", root_id or "all", {"indexed": indexed, "errors": len(errors)})
+    return {"indexed": indexed, "errors": errors[:100], "message": "Visual fingerprints only; no AI model or source-file changes."}
+
+
+@router.get("/images/similar-groups")
+def similar_image_groups(threshold: int = 8, limit: int = 3000):
+    threshold = max(0, min(int(threshold), 16))
+    limit = max(1, min(limit, 10000))
+    with connect() as db:
+        rows = db.execute("""SELECT im.file_id,im.perceptual_hash,f.name,f.path,f.root_id,r.label AS root_label
+            FROM image_metadata im JOIN files f ON f.id=im.file_id JOIN roots r ON r.id=f.root_id
+            WHERE f.scan_status<>'missing' AND im.perceptual_hash<>'' ORDER BY im.file_id LIMIT ?""", (limit,)).fetchall()
+    data = [dict(x) for x in rows]
+    groups, used = [], set()
+    for i, a in enumerate(data):
+        if a["file_id"] in used:
+            continue
+        matches = []
+        for b in data[i+1:]:
+            if b["file_id"] in used:
+                continue
+            distance = hash_distance(a["perceptual_hash"], b["perceptual_hash"])
+            if distance <= threshold:
+                matches.append({"file_id": b["file_id"], "name": b["name"], "path": b["path"],
+                                "root_label": b["root_label"], "distance": distance})
+                used.add(b["file_id"])
+        if matches:
+            used.add(a["file_id"])
+            groups.append({"file": {"file_id": a["file_id"], "name": a["name"], "path": a["path"],
+                                    "root_label": a["root_label"]}, "matches": matches})
+    return {"threshold": threshold, "groups": groups,
+            "note": "Perceptual matches can be false positives or miss rotated/cropped variants. Review manually."}
+
 @router.get("/storage/analytics")
 def storage_analytics():
     with connect() as db:
@@ -187,7 +252,6 @@ def review_queue(limit: int = 500):
             reasons = []
             if item["scan_status"] in ("error", "missing"): reasons.append("file_unavailable_or_scan_error")
             if item["category"] in ("unknown", "other"): reasons.append("uncertain_file_category")
-            if item["extension"] if "extension" in item else False: pass
             if item["analysis_status"] == "error": reasons.append("document_analysis_error")
             if item["ocr_status"] == "error": reasons.append("ocr_error")
             if ai and float(ai.get("confidence", 1) or 0) < 0.7: reasons.append("low_ai_confidence")
@@ -228,7 +292,7 @@ def refresh_drive_identities():
             try:
                 device, fs, total, free = _device_identity(path)
                 old = db.execute("SELECT device_id FROM drive_identity WHERE root_id=?", (root["id"],)).fetchone()
-                changed = bool(old and old["device_id"] and old["device_id"] != device)
+                changed = bool(old and old["device_id"] and old["device_id"] != device) or bool(db.execute("SELECT identity_changed FROM drive_identity WHERE root_id=?", (root["id"],)).fetchone()[0] if old else False)
                 db.execute("""INSERT INTO drive_identity(root_id,device_id,filesystem,total_bytes,free_bytes,last_verified_at,identity_changed)
                     VALUES (?,?,?,?,?,CURRENT_TIMESTAMP,?)
                     ON CONFLICT(root_id) DO UPDATE SET device_id=excluded.device_id,filesystem=excluded.filesystem,
