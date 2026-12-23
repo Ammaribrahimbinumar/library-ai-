@@ -15,6 +15,7 @@ from .document_intelligence import analyze_pdf
 from .ocr import ocr_pdf, ocr_status
 from .ollama import ollama_status, identify_document, identify_image
 from .book_identification import identify_book_pdf
+from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -219,6 +220,51 @@ def run_file_ocr(file_id: int, languages: str = "eng+urd+ara"):
             "text_preview":result["ocr_text"][:2000]}
 
 
+
+@app.get("/api/media/status")
+def get_media_tool_status():
+    return media_tool_status()
+
+
+@app.post("/api/files/{file_id}/inspect-media")
+def inspect_media_file(file_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.name,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    if row["extension"].lower() not in MEDIA_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="This file is not a supported audio/video format")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=404, detail="Media file is unavailable inside its registered folder")
+    try:
+        metadata = inspect_media(path)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    with connect() as db:
+        db.execute("""INSERT INTO media_metadata(file_id,metadata_json,inspected_at,inspection_status,error)
+            VALUES (?,?,CURRENT_TIMESTAMP,'complete',NULL)
+            ON CONFLICT(file_id) DO UPDATE SET metadata_json=excluded.metadata_json,
+            inspected_at=CURRENT_TIMESTAMP,inspection_status='complete',error=NULL""",
+            (file_id, json.dumps(metadata, ensure_ascii=False)))
+    return {"file_id": file_id, "filename": row["name"], **metadata}
+
+
+@app.get("/api/files/{file_id}/media-metadata")
+def get_media_metadata(file_id: int):
+    with connect() as db:
+        row = db.execute("SELECT metadata_json,inspected_at,inspection_status,error FROM media_metadata WHERE file_id=?",
+                         (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No media metadata has been saved for this file")
+    result = dict(row)
+    result["metadata"] = json.loads(result.pop("metadata_json"))
+    return result
+
 @app.get("/api/ai/ollama")
 def get_ollama_status():
     return ollama_status()
@@ -421,6 +467,17 @@ async function analyzePdf(id){
   alert("PDF analysis complete\nTitle: "+(d.title||"Not embedded")+
    "\nAuthor: "+(d.author||"Not embedded")+"\nPages: "+d.page_count+
    "\nLanguage hint: "+d.language_hint);
+ }catch(e){alert(e.message)}
+}
+
+
+async function inspectMedia(id){
+ const status=await api("/api/media/status");
+ if(!status.available){alert("FFprobe is not installed or not on PATH. Install FFmpeg, add its bin folder to PATH, and restart LibraryAI.");return}
+ try{
+  const d=await api("/api/files/"+id+"/inspect-media",{method:"POST"});
+  const streams=(d.streams||[]).map(s=>[s.codec_type,s.codec_name,s.width&&s.height?(s.width+"x"+s.height):"",s.sample_rate?(s.sample_rate+" Hz"):"",s.channels?(s.channels+" channels"):""].filter(Boolean).join(" · ")).join("\\n");
+  alert("Media inspection complete\\nFormat: "+d.format_name+"\\nDuration: "+(d.duration_seconds===null?"Unknown":Math.round(d.duration_seconds)+" seconds")+"\\nSize: "+bytes(d.size_bytes)+"\\nStreams: "+d.stream_count+"\\n"+streams+"\\nTags: "+JSON.stringify(d.tags));
  }catch(e){alert(e.message)}
 }
 
