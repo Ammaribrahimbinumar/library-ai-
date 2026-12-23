@@ -704,7 +704,7 @@ def preview_organisation(payload: OrganiseInput):
     root = registered_root(payload.root_id)
     with connect() as db:
         sql = """SELECT f.id,f.name,f.path,f.category,d.title,d.author,d.subject,d.keywords,
-                   d.language_hint,d.extracted_text,d.ocr_text,
+                   d.language_hint,substr(d.extracted_text,1,12000) AS extracted_text,substr(d.ocr_text,1,12000) AS ocr_text,
                    (SELECT a.result_json FROM ai_identifications a WHERE a.file_id=f.id ORDER BY a.id DESC LIMIT 1) AS ai_json
             FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id
             WHERE f.root_id=?"""
