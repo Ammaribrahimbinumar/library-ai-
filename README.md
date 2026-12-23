@@ -43,7 +43,11 @@ LibraryAI's OCR feature uses the free Tesseract engine; installing the Python pa
 
 For normal book cataloguing, use **Identify Book (quick)**. It checks embedded PDF metadata first, then reads selectable text or OCRs the opening pages in small batches. It stops when title and author are identified with sufficient confidence, or after checking the first 12 pages and flags uncertain results for review. It does not OCR the entire book. Use **Full OCR** only when you genuinely need searchable text from the complete PDF. You can choose one or more languages and process every page in the PDF. There is no fixed page-count or PDF-size cap. Large documents can take a long time and require substantial disk space for the saved text; OCR processes one page at a time. OCR results are stored in LibraryAI's local database; the source PDF is never modified.
 
-## Audio and video metadata (optional)\n\nLibraryAI can inspect audio and video files without changing them. Install the free FFmpeg package for Windows (which includes `ffprobe.exe`), add its `bin` folder to PATH, and restart LibraryAI. The File Explorer **Inspect media** action reads container and stream metadata and saves it locally. LibraryAI does not transcode, play, extract or modify media. If FFprobe is not installed, the rest of the catalogue continues to work.\n\n## Local AI with Ollama (optional)
+## Audio and video metadata (optional)
+
+LibraryAI can inspect audio and video files without changing them. Install the free FFmpeg package for Windows (which includes `ffprobe.exe`), add its `bin` folder to PATH, and restart LibraryAI. The File Explorer **Inspect media** action reads container and stream metadata and saves it locally. LibraryAI does not transcode, play, extract or modify media. If FFprobe is not installed, the rest of the catalogue continues to work.
+
+## Local AI with Ollama (optional)
 
 LibraryAI can use a locally running Ollama model to suggest document titles, authors, publishers, editions, languages and categories.
 
