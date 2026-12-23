@@ -18,6 +18,8 @@ from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
+from .organizer import destination_for
+import shutil
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -41,6 +43,10 @@ class StructureInput(BaseModel):
     base_path: str = Field(default="", max_length=2000)
     template: str = Field(default="custom", max_length=40)
     paths: list[str] = Field(default_factory=list, max_length=200)
+
+class OrganiseInput(BaseModel):
+    root_id: int
+    file_ids: list[int] = Field(default_factory=list, max_length=10000)
 
 
 @app.on_event("startup")
@@ -605,6 +611,116 @@ def apply_structure(payload: StructureInput):
             target.mkdir(parents=True, exist_ok=True)
             created.append(item["path"])
     return {"created_count":len(created),"created":created,"already_existed":len(preview["folders"])-len(created)}
+
+
+
+@app.post("/api/organise/preview")
+def preview_organisation(payload: OrganiseInput):
+    root = registered_root(payload.root_id)
+    with connect() as db:
+        sql = """SELECT f.id,f.name,f.path,f.category,d.title,d.author
+            FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id
+            WHERE f.root_id=?"""
+        params = [payload.root_id]
+        if payload.file_ids:
+            marks = ",".join("?" for _ in payload.file_ids)
+            sql += f" AND f.id IN ({marks})"
+            params.extend(payload.file_ids)
+        rows = db.execute(sql + " ORDER BY f.path", params).fetchall()
+    plan = []
+    for row in rows:
+        source = Path(row["path"]).resolve()
+        if not source.is_file() or not source.is_relative_to(root):
+            plan.append({"file_id":row["id"],"source":row["path"],"status":"skipped","reason":"Source is missing or outside the registered folder"})
+            continue
+        folder = destination_for(row["name"], row["category"], row["title"] or "", row["author"] or "")
+        target_dir = safe_child(root, folder)
+        target = target_dir / source.name
+        if source.parent == target_dir:
+            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"already_organised"})
+        elif target.exists():
+            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"conflict","reason":"A file with this name already exists at the destination"})
+        else:
+            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"ready"})
+    return {"root":str(root),"total":len(plan),"ready":sum(x["status"]=="ready" for x in plan),
+            "already_organised":sum(x["status"]=="already_organised" for x in plan),
+            "conflicts":sum(x["status"]=="conflict" for x in plan),"skipped":sum(x["status"]=="skipped" for x in plan),"items":plan}
+
+
+@app.post("/api/organise/apply")
+def apply_organisation(payload: OrganiseInput):
+    preview = preview_organisation(payload)
+    root = Path(preview["root"])
+    moved = []
+    for item in preview["items"]:
+        if item["status"] != "ready":
+            continue
+        source = Path(item["source"])
+        destination = Path(item["destination"])
+        if not source.is_file() or not source.resolve().is_relative_to(root):
+            continue
+        safe_child(root, destination.parent.relative_to(root).as_posix())
+        if destination.exists():
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.move(str(source), str(destination))
+            with connect() as db:
+                db.execute("UPDATE files SET path=?,name=?,indexed_at=CURRENT_TIMESTAMP WHERE id=?",
+                           (str(destination),destination.name,item["file_id"]))
+                db.execute("""INSERT INTO organisation_operations(root_id,file_id,source_path,destination_path,status)
+                    VALUES (?,?,?,?,'moved')""",
+                    (payload.root_id,item["file_id"],str(source),str(destination)))
+            moved.append({"file_id":item["file_id"],"from":str(source),"to":str(destination)})
+        except Exception as exc:
+            if destination.exists() and not source.exists():
+                try:
+                    source.parent.mkdir(parents=True,exist_ok=True)
+                    shutil.move(str(destination),str(source))
+                except OSError:
+                    pass
+            raise HTTPException(status_code=500,detail=f"Organisation stopped after {len(moved)} moves: {str(exc)[:180]}")
+    return {"moved_count":len(moved),"moved":moved,"conflicts":preview["conflicts"],
+            "message":"Files moved within the registered folder. Operation history is available for undo."}
+
+
+@app.get("/api/organise/history")
+def organisation_history(root_id: int | None = None, limit: int = 100):
+    limit = max(1,min(limit,500))
+    with connect() as db:
+        if root_id is None:
+            rows = db.execute("""SELECT o.*,f.name,r.label AS root_label FROM organisation_operations o
+                JOIN files f ON f.id=o.file_id JOIN roots r ON r.id=o.root_id
+                ORDER BY o.id DESC LIMIT ?""",(limit,)).fetchall()
+        else:
+            rows = db.execute("""SELECT o.*,f.name,r.label AS root_label FROM organisation_operations o
+                JOIN files f ON f.id=o.file_id JOIN roots r ON r.id=o.root_id
+                WHERE o.root_id=? ORDER BY o.id DESC LIMIT ?""",(root_id,limit)).fetchall()
+        return [dict(row) for row in rows]
+
+
+@app.post("/api/organise/undo/{operation_id}")
+def undo_organisation(operation_id: int):
+    with connect() as db:
+        row = db.execute("SELECT * FROM organisation_operations WHERE id=?",(operation_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404,detail="Organisation operation not found")
+    if row["status"] != "moved" or row["undone_at"]:
+        raise HTTPException(status_code=409,detail="This operation has already been undone or is not reversible")
+    root = registered_root(row["root_id"])
+    source = Path(row["source_path"])
+    current = Path(row["destination_path"])
+    if not current.is_file() or not current.resolve().is_relative_to(root):
+        raise HTTPException(status_code=409,detail="Moved file is unavailable at its recorded destination")
+    if source.exists():
+        raise HTTPException(status_code=409,detail="Original location now contains a file; undo will not overwrite it")
+    source.parent.mkdir(parents=True,exist_ok=True)
+    shutil.move(str(current),str(source))
+    with connect() as db:
+        db.execute("UPDATE files SET path=?,name=?,indexed_at=CURRENT_TIMESTAMP WHERE id=?",
+                   (str(source),source.name,row["file_id"]))
+        db.execute("UPDATE organisation_operations SET status='undone',undone_at=CURRENT_TIMESTAMP WHERE id=?",(operation_id,))
+    return {"undone":True,"restored_to":str(source),"operation_id":operation_id}
 
 
 @app.get("/", response_class=HTMLResponse)
