@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS files (
  category TEXT NOT NULL DEFAULT 'unknown',
  scan_status TEXT NOT NULL DEFAULT 'indexed',
  error TEXT,
- indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ last_seen_job_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256);
 CREATE INDEX IF NOT EXISTS idx_files_category ON files(category);
@@ -108,7 +109,8 @@ CREATE TABLE IF NOT EXISTS scan_jobs (
  errors INTEGER NOT NULL DEFAULT 0,
  started_at TEXT,
  finished_at TEXT,
- message TEXT NOT NULL DEFAULT ''
+ message TEXT NOT NULL DEFAULT '',
+ cancel_requested INTEGER NOT NULL DEFAULT 0
 );
 """
 
