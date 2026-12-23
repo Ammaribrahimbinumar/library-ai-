@@ -97,6 +97,23 @@ Use **Inspect archive (no extraction)** in File Explorer to list archive members
 
 LibraryAI can inspect audio and video files without changing them. Install the free FFmpeg package for Windows (which includes `ffprobe.exe`), add its `bin` folder to PATH, and restart LibraryAI. The File Explorer **Inspect media** action reads container and stream metadata and saves it locally. LibraryAI does not transcode, play, extract or modify media. If FFprobe is not installed, the rest of the catalogue continues to work.
 
+
+## Visual intelligence and circuit-diagram recognition
+
+File Explorer can generate local, in-memory image thumbnails and inspect supported images (JPEG, PNG, WebP, BMP and TIFF). Inspection records dimensions, format and a 64-bit perceptual fingerprint in the local database. LibraryAI can compare fingerprints to find visually similar images and near-duplicate diagrams across all inspected registered roots. A smaller Hamming distance means a closer visual match; similarity is a review aid, not proof that two images are identical. Exact duplicates remain detected separately by SHA-256. Similar-image matching only includes images that have been inspected at least once.
+
+Use **Inspect image / find similar** to create the fingerprint and compare it with the existing inspected catalogue. Use **Identify circuit / image with AI** to ask a local vision-capable Ollama model to analyse the image. For circuit diagrams and schematics, the model is specifically prompted to identify:
+
+- What the circuit is intended to do and its likely circuit type.
+- A concise descriptive circuit name suitable for a filename.
+- Major visible components and any readable component labels/values.
+- Apparent input/output and a high-level explanation of operation.
+- A suggested filename and electronics category.
+
+Examples of possible labels include regulated power supply, battery charger, amplifier, inverter, motor controller, sensor interface, LED driver, temperature controller, Arduino/ESP32 project and solar tracker. These are examples, not guaranteed classifications: the model must use the actual diagram as evidence and flag unclear or incomplete images instead of inventing components or circuit purpose.
+
+The AI analysis is optional and runs locally through Ollama. Use a vision-capable model such as `qwen2.5vl:3b` (or another compatible vision model); text-only models cannot inspect image contents. Perceptual hashing and thumbnails do not require Ollama. Source images are never changed, renamed or deleted by these features. AI filenames and circuit descriptions are suggestions only and are not automatically applied.
+
 ## Local AI with Ollama (optional)
 
 LibraryAI can use a locally running Ollama model to suggest document titles, authors, publishers, editions, languages and categories.
@@ -119,7 +136,7 @@ See [ROADMAP.md](ROADMAP.md) and [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Status
 
-Implemented foundation: dashboard, SQLite schema, collection/root registration, read-only scanner, duplicate reporting, PDF extraction, full-document OCR, and local Ollama text/image identification. Quick book identification checks metadata and opening pages, stopping early when confidence is sufficient.
+Implemented foundation: dashboard, SQLite schema, collection/root registration, read-only scanner, duplicate reporting, PDF extraction, full-document OCR, local Ollama text/image identification, perceptual image matching and circuit-diagram analysis. Quick book identification checks metadata and opening pages, stopping early when confidence is sufficient.
 
 ## License
 
