@@ -182,7 +182,7 @@ def get_ocr_status():
 
 
 @app.post("/api/files/{file_id}/ocr")
-def run_file_ocr(file_id: int, languages: str = "eng+urd+ara", max_pages: int = 10):
+def run_file_ocr(file_id: int, languages: str = "eng+urd+ara"):
     with connect() as db:
         row = db.execute("""SELECT f.path,f.extension,r.path AS root_path
             FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
@@ -197,7 +197,7 @@ def run_file_ocr(file_id: int, languages: str = "eng+urd+ara", max_pages: int = 
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Source PDF is unavailable")
     try:
-        result = ocr_pdf(path, languages=languages, max_pages=max_pages)
+        result = ocr_pdf(path, languages=languages)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     except ValueError as exc:
@@ -332,12 +332,10 @@ async function analyzePdf(id){
 async function runOcr(id){
  const languages=prompt("OCR languages: eng, urd, ara. Use + between languages.", "eng+urd+ara");
  if(languages===null)return;
- const pages=Number(prompt("Maximum pages to process (1–25):","10"));
- if(!Number.isInteger(pages)||pages<1||pages>25){alert("Enter a page limit from 1 to 25.");return}
- if(!confirm("Run local OCR on up to "+pages+" pages? The PDF will not be changed."))return;
+ if(!confirm("OCR the entire PDF? Large books may take a long time. The source PDF will not be changed."))return;
  try{
-  const d=await api("/api/files/"+id+"/ocr?languages="+encodeURIComponent(languages)+"&max_pages="+pages,{method:"POST"});
-  alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\nLanguages: "+d.languages+"\n\n"+(d.text_preview||"No text recognised."));
+  const d=await api("/api/files/"+id+"/ocr?languages="+encodeURIComponent(languages),{method:"POST"});
+  alert("OCR complete: "+d.pages_processed+" of "+d.total_pages+" pages.\\nLanguages: "+d.languages+"\\n\\n"+(d.text_preview||"No text recognised."));
  }catch(e){alert(e.message)}
 }
 
