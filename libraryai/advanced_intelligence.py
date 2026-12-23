@@ -230,6 +230,43 @@ def storage_analytics():
             "largest_files": [dict(x) for x in largest]}
 
 
+@router.post("/files/{file_id}/rename")
+def safe_rename_file(file_id: int, new_name: str):
+    new_name = (new_name or "").strip()
+    if not new_name or new_name in {".", ".."} or Path(new_name).name != new_name or any(ch in new_name for ch in ("/", "\\\\", "\\x00")):
+        raise HTTPException(status_code=400, detail="Enter a filename only; directory paths are not allowed")
+    if len(new_name) > 240:
+        raise HTTPException(status_code=400, detail="Filename is too long")
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.name,f.root_id,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    source, root = Path(row["path"]).resolve(), Path(row["root_path"]).resolve()
+    if not source.is_relative_to(root) or not source.is_file():
+        raise HTTPException(status_code=409, detail="Source file is unavailable or outside its registered root")
+    destination = source.with_name(new_name)
+    if destination == source:
+        return {"renamed": False, "message": "Filename is unchanged", "path": str(source)}
+    if destination.exists():
+        raise HTTPException(status_code=409, detail="A file already exists with that name; nothing was overwritten")
+    # Preserve the original suffix unless the caller explicitly supplies one.
+    if not Path(new_name).suffix and source.suffix:
+        destination = destination.with_name(new_name + source.suffix)
+    try:
+        source.rename(destination)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Rename failed: {str(exc)[:180]}")
+    with connect() as db:
+        db.execute("UPDATE files SET path=?,name=?,indexed_at=CURRENT_TIMESTAMP WHERE id=?",
+                   (str(destination), destination.name, file_id))
+        db.execute("""INSERT INTO organisation_operations(root_id,file_id,source_path,destination_path,status)
+            VALUES (?,?,?,?,'moved')""", (row["root_id"], file_id, str(source), str(destination)))
+        _audit(db, "file_renamed", "file", file_id, {"from": str(source), "to": str(destination)})
+    return {"renamed": True, "from": str(source), "to": str(destination),
+            "message": "Rename recorded in the organisation journal and can be undone from operation history."}
+
+
 @router.get("/review-queue")
 def review_queue(limit: int = 500):
     limit = max(1, min(limit, 2000))
