@@ -19,7 +19,7 @@ def classify_file(path: Path) -> str:
         "audio": {".mp3", ".wav", ".flac", ".aac", ".ogg", ".m4a", ".wma"},
         "video": {".mp4", ".mkv", ".avi", ".mov", ".wmv", ".webm", ".mpeg", ".mpg"},
         "archives": {".zip", ".7z", ".rar", ".tar", ".gz", ".bz2", ".xz"},
-        "software_games": {".exe", ".msi", ".msix", ".appx", ".apk", ".deb", ".rpm", ".jar", ".bat", ".cmd", ".ps1"},
+        "software_games": {".exe", ".dll", ".sys", ".msi", ".msix", ".appx", ".cab", ".apk", ".deb", ".rpm", ".jar", ".dmg", ".pkg", ".appimage", ".flatpak", ".snap", ".run", ".bin", ".bat", ".cmd", ".ps1"},
         "operating_system_images": {".iso", ".img", ".vhd", ".vhdx", ".wim", ".esd"},
         "code_projects": {".py", ".js", ".ts", ".html", ".css", ".cpp", ".c", ".h", ".ino", ".java", ".cs", ".json", ".yaml", ".yml"},
     }
