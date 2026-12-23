@@ -20,6 +20,7 @@ from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
 from .organizer import destination_for
 import shutil
+import threading
 
 app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
 
@@ -107,14 +108,98 @@ def add_root(payload: RootInput):
         return {"id":cursor.lastrowid,"path":str(path.resolve())}
 
 
-@app.post("/api/roots/{root_id}/scan")
-def scan_registered_root(root_id: int, hash_files: bool = True):
+def _scan_worker(root_id: int, job_id: int, hash_files: bool) -> None:
     try:
-        return scan_root(root_id, hash_files=hash_files)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        scan_root(root_id, job_id=job_id, hash_files=hash_files)
+    except Exception as exc:
+        with connect() as db:
+            db.execute("UPDATE scan_jobs SET status='failed',finished_at=CURRENT_TIMESTAMP,message=? WHERE id=?",
+                       (str(exc)[:500], job_id))
+
+
+@app.post("/api/roots/{root_id}/scan")
+def start_registered_root_scan(root_id: int, hash_files: bool = True):
+    with connect() as db:
+        root = db.execute("SELECT path FROM roots WHERE id=?", (root_id,)).fetchone()
+        if root is None:
+            raise HTTPException(status_code=404, detail="Unknown collection root")
+        active = db.execute("SELECT id FROM scan_jobs WHERE root_id=? AND status IN ('queued','running','paused') ORDER BY id DESC LIMIT 1", (root_id,)).fetchone()
+        if active:
+            raise HTTPException(status_code=409, detail=f"Scan job {active['id']} is already active")
+        path = Path(root["path"])
+        if not path.exists() or not path.is_dir():
+            db.execute("UPDATE roots SET is_available=0 WHERE id=?", (root_id,))
+            raise HTTPException(status_code=409, detail="Registered drive or folder is unavailable")
+        job_id = db.execute("INSERT INTO scan_jobs(root_id,status,message) VALUES (?,'queued','Waiting to start')", (root_id,)).lastrowid
+    worker = threading.Thread(target=_scan_worker, args=(root_id,job_id,hash_files), daemon=True)
+    worker.start()
+    return {"job_id":job_id,"status":"queued","message":"Background scan started"}
+
+
+@app.get("/api/scans/{job_id}")
+def get_scan_job(job_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT j.*,r.path AS root_path,r.label AS root_label,r.is_available
+            FROM scan_jobs j JOIN roots r ON r.id=j.root_id WHERE j.id=?""", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Scan job not found")
+        return dict(row)
+
+
+@app.post("/api/scans/{job_id}/pause")
+def pause_scan_job(job_id: int):
+    with connect() as db:
+        row = db.execute("SELECT status FROM scan_jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Scan job not found")
+        if row["status"] not in ("running","paused"):
+            raise HTTPException(status_code=409, detail="Only an active scan can be paused")
+        db.execute("UPDATE scan_jobs SET status='paused',message='Pause requested' WHERE id=?", (job_id,))
+        return {"job_id":job_id,"status":"paused"}
+
+
+@app.post("/api/scans/{job_id}/resume")
+def resume_scan_job(job_id: int):
+    with connect() as db:
+        row = db.execute("SELECT status FROM scan_jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Scan job not found")
+        if row["status"] != "paused":
+            raise HTTPException(status_code=409, detail="Scan is not paused")
+        db.execute("UPDATE scan_jobs SET status='running',message='Resumed' WHERE id=?", (job_id,))
+        return {"job_id":job_id,"status":"running"}
+
+
+@app.post("/api/scans/{job_id}/cancel")
+def cancel_scan_job(job_id: int):
+    with connect() as db:
+        row = db.execute("SELECT status FROM scan_jobs WHERE id=?", (job_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Scan job not found")
+        if row["status"] not in ("queued","running","paused"):
+            raise HTTPException(status_code=409, detail="Scan is already finished")
+        db.execute("UPDATE scan_jobs SET cancel_requested=1,message='Cancellation requested' WHERE id=?", (job_id,))
+        return {"job_id":job_id,"status":"cancelling"}
+
+
+@app.get("/api/drives")
+def drive_status():
+    with connect() as db:
+        rows = db.execute("""SELECT r.id,r.path,r.label,r.is_available,r.last_seen_at,c.name AS collection_name,
+            (SELECT status FROM scan_jobs j WHERE j.root_id=r.id ORDER BY j.id DESC LIMIT 1) AS last_scan_status,
+            (SELECT MAX(f.indexed_at) FROM files f WHERE f.root_id=r.id) AS last_indexed_at
+            FROM roots r JOIN collections c ON c.id=r.collection_id ORDER BY c.name,r.path""").fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        path = Path(item["path"])
+        item["is_available"] = bool(path.exists() and path.is_dir())
+        if item["is_available"] != bool(row["is_available"]):
+            with connect() as db:
+                db.execute("UPDATE roots SET is_available=?,last_seen_at=CASE WHEN ?=1 THEN CURRENT_TIMESTAMP ELSE last_seen_at END WHERE id=?",
+                           (int(item["is_available"]),int(item["is_available"]),item["id"]))
+        result.append(item)
+    return result
 
 
 @app.get("/api/stats")
@@ -744,7 +829,7 @@ button{background:var(--accent);border:0;color:#0b1020;font-weight:700;padding:1
 input,select{width:100%;background:#0c1425;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px;margin:5px 0 12px}
 label{display:block;color:var(--muted);font-size:12px}form{margin-top:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.empty{color:var(--muted);padding:12px 0}
-.note{margin-top:17px;padding:13px 15px;border:1px solid #62562e;background:#292415;border-radius:10px;color:#f1d99a;font-size:13px}
+.progress{height:9px;background:var(--line);border-radius:8px;overflow:hidden;margin:10px 0}.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}.note{margin-top:17px;padding:13px 15px;border:1px solid #62562e;background:#292415;border-radius:10px;color:#f1d99a;font-size:13px}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}@media(max-width:480px){header{align-items:flex-start;flex-direction:column}.metric{padding:13px}.metric .value{font-size:21px}}
 </style></head><body>
 <header><div class="brand"><div class="logo">L</div><div><h1>LibraryAI</h1><p>Your private, intelligent digital library</p></div></div><div class="status">● Running locally</div></header>
@@ -780,7 +865,7 @@ label{display:block;color:var(--muted);font-size:12px}form{margin-top:12px}.row{
 <section class="panel" style="margin-top:16px"><h3>Directory manager</h3><p class="muted">Create directories in registered folders. Delete only works on empty directories.</p><label>REGISTERED FOLDER</label><select id="directoryRoot"></select><label>RELATIVE DIRECTORY PATH</label><input id="directoryPath" placeholder="Books/Urdu/Fiqh"><div class="row"><button id="createDirectory">Create directory</button><button class="secondary" id="deleteDirectory">Delete empty directory</button></div></section>
 <section class="panel" style="margin-top:16px"><h3>Build a folder structure</h3><p class="muted">Preview a template or custom folder plan before creating it. Existing folders are preserved.</p><label>REGISTERED FOLDER</label><select id="structureRoot"></select><label>BASE DIRECTORY (OPTIONAL)</label><input id="structureBase" placeholder="MyLibrary"><label>TEMPLATE</label><select id="structureTemplate"><option value="complete">Complete library</option><option value="books">Books</option><option value="electronics">Electronics</option><option value="software">Software & OS</option><option value="media">Media</option><option value="study">Study resources</option><option value="custom">Custom</option></select><label>CUSTOM PATHS (ONE PER LINE)</label><textarea id="customPaths" rows="3" placeholder="Books/Urdu&#10;Books/English&#10;Notes"></textarea><div class="row"><button class="secondary" id="previewStructure">Preview</button><button id="applyStructure">Create folders</button></div><div id="structurePreview" class="muted"></div></section>
 <section class="panel" style="margin-top:16px"><h3>Automatic file organiser</h3><p class="muted">Build a proposed organisation plan from indexed categories and PDF metadata. Preview first; files are moved only after you confirm.</p><label>REGISTERED FOLDER</label><select id="organiseRoot"></select><div class="row"><button class="secondary" id="previewOrganise">Preview organisation</button><button id="applyOrganise">Apply organisation</button><button class="secondary" id="showOrganiseHistory">Operation history</button></div><div id="organisePreview" class="muted" style="margin-top:12px">No plan generated yet.</div></section>
-<div class="note">Safety first: the current scanner only inventories and hashes files. It never renames, moves, deletes, extracts or executes anything.</div>
+<section class="panel" id="scanProgress" style="display:none;margin-top:16px"><h3>Background scan progress</h3></section><section class="panel" style="margin-top:16px"><h3>Drive availability</h3><div id="driveStatus" class="muted">Checking registered drives…</div></section><div class="note">Safety first: the current scanner only inventories and hashes files. It never renames, moves, deletes, extracts or executes anything.</div>
 </main>
 <script>
 const fmt=n=>new Intl.NumberFormat().format(n||0);
@@ -796,7 +881,32 @@ const rootOpts=r.map(x=>'<option value="'+x.id+'">'+esc(x.label||x.path)+'</opti
 document.getElementById("directoryRoot").innerHTML=rootOpts;
 document.getElementById("structureRoot").innerHTML=rootOpts;
 document.getElementById("organiseRoot").innerHTML=rootOpts;
-async function scanRoot(id){if(!confirm("Start a read-only inventory and SHA-256 scan? Large drives can take a long time."))return;try{const d=await api("/api/roots/"+id+"/scan",{method:"POST"});alert("Scan complete. Files: "+d.files_seen+"; errors: "+d.errors);await load();await loadDuplicates()}catch(e){alert(e.message)}}
+let activeScanTimer=null;
+async function scanRoot(id){
+ if(!confirm("Start a background inventory scan? You can pause or cancel it while it runs."))return;
+ try{
+  const started=await api("/api/roots/"+id+"/scan",{method:"POST"});
+  const job=started.job_id;
+  const panel=document.getElementById("scanProgress");
+  panel.style.display="block";
+  panel.innerHTML='<strong>Scan job #'+job+'</strong><div id="scanStatus">Starting…</div><div class="progress"><div id="scanBar"></div></div><div id="scanCount">0 files indexed</div><div class="row"><button class="secondary" onclick="controlScan('+job+',\'pause\')">Pause</button><button class="secondary" onclick="controlScan('+job+',\'resume\')">Resume</button><button class="secondary" onclick="controlScan('+job+',\'cancel\')">Cancel</button></div>';
+  if(activeScanTimer)clearInterval(activeScanTimer);
+  const poll=async()=>{
+   try{
+    const j=await api("/api/scans/"+job);
+    document.getElementById("scanStatus").textContent=j.status+" · "+(j.message||"");
+    document.getElementById("scanCount").textContent=fmt(j.files_seen)+" files indexed · "+fmt(j.errors)+" errors";
+    document.getElementById("scanBar").style.width=(j.status==="completed"?"100%":j.status==="queued"?"2%":"") ;
+    if(["completed","cancelled","failed"].includes(j.status)){
+     clearInterval(activeScanTimer);activeScanTimer=null;
+     await load();await loadDuplicates();await searchFiles();
+    }
+   }catch(e){document.getElementById("scanStatus").textContent=e.message}
+  };
+  await poll();activeScanTimer=setInterval(poll,1000);
+ }catch(e){alert(e.message)}
+}
+async function controlScan(id,action){try{await api("/api/scans/"+id+"/"+action,{method:"POST"});}catch(e){alert(e.message)}}
 document.getElementById("collectionForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/collections",{method:"POST",body:JSON.stringify({name:document.getElementById("collectionName").value,description:document.getElementById("collectionDesc").value})});e.target.reset();await load()}catch(x){alert(x.message)}};
 document.getElementById("rootForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/roots",{method:"POST",body:JSON.stringify({collection_id:Number(document.getElementById("collectionSelect").value),path:document.getElementById("rootPath").value,label:document.getElementById("rootLabel").value})});document.getElementById("rootPath").value="";document.getElementById("rootLabel").value="";await load()}catch(x){alert(x.message)}};
 async function loadDuplicates(){const d=await api("/api/duplicates");document.getElementById("duplicateList").innerHTML=d.length?d.slice(0,100).map(x=>'<div class="item"><strong>'+fmt(x.copies)+' identical copies</strong><div class="muted">'+bytes(x.total_bytes)+' total · SHA-256 '+esc(x.sha256.slice(0,16))+'…</div><div class="note" style="margin:8px 0">Suggested to keep: <strong>'+esc(x.recommended_keep_path)+'</strong><div>'+esc(x.recommendation_reason)+'</div></div>'+x.files.map(f=>'<div style="padding:7px 0;border-top:1px solid var(--line)"><strong>'+esc(f.name)+'</strong> · '+bytes(f.size_bytes)+(f.id===x.recommended_keep_id?' <span class="status">KEEP SUGGESTION</span>':'')+'<div class="muted">'+esc(f.collection_name)+' · '+esc(f.root_label||f.root_path)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(f.path)+'</div></div>').join('')+'</div>').join(""):'<div class="empty">No duplicate groups found in the current catalogue.</div>'}
@@ -926,7 +1036,8 @@ document.getElementById("fileCategory").onchange=()=>{fileOffset=0;searchFiles()
 document.getElementById("prevFiles").onclick=()=>{fileOffset=Math.max(0,fileOffset-50);searchFiles()};
 document.getElementById("nextFiles").onclick=()=>{fileOffset+=50;searchFiles()};
 
-load().catch(e=>console.error(e));loadDuplicates().catch(e=>console.error(e));searchFiles();
+async function loadDriveStatus(){try{const d=await api("/api/drives");document.getElementById("driveStatus").innerHTML=d.length?d.map(x=>'<div class="item"><strong>'+esc(x.label||x.path)+'</strong> · <span class="'+(x.is_available?'status':'muted')+'">'+(x.is_available?'Available':'Disconnected')+'</span><div class="muted">'+esc(x.collection_name)+' · Last scan: '+esc(x.last_scan_status||'Never')+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div></div>').join(""):'No drives registered.'}catch(e){document.getElementById("driveStatus").textContent=e.message}}
+load().catch(e=>console.error(e));loadDuplicates().catch(e=>console.error(e));searchFiles();loadDriveStatus();
 </script></body></html>"""
 
 
