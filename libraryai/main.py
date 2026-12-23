@@ -18,7 +18,7 @@ from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
-from .organizer import destination_for
+from .organizer import destination_for, suggested_filename
 import shutil
 import threading
 
@@ -703,7 +703,9 @@ def apply_structure(payload: StructureInput):
 def preview_organisation(payload: OrganiseInput):
     root = registered_root(payload.root_id)
     with connect() as db:
-        sql = """SELECT f.id,f.name,f.path,f.category,d.title,d.author
+        sql = """SELECT f.id,f.name,f.path,f.category,d.title,d.author,d.subject,d.keywords,
+                   d.language_hint,d.extracted_text,d.ocr_text,
+                   (SELECT a.result_json FROM ai_identifications a WHERE a.file_id=f.id ORDER BY a.id DESC LIMIT 1) AS ai_json
             FROM files f LEFT JOIN document_metadata d ON d.file_id=f.id
             WHERE f.root_id=?"""
         params = [payload.root_id]
@@ -718,15 +720,33 @@ def preview_organisation(payload: OrganiseInput):
         if not source.is_file() or not source.is_relative_to(root):
             plan.append({"file_id":row["id"],"source":row["path"],"status":"skipped","reason":"Source is missing or outside the registered folder"})
             continue
-        folder = destination_for(row["name"], row["category"], row["title"] or "", row["author"] or "")
+        try:
+            ai_suggestion = json.loads(row["ai_json"]) if row["ai_json"] else {}
+            if not isinstance(ai_suggestion, dict):
+                ai_suggestion = {}
+        except (TypeError, ValueError):
+            ai_suggestion = {}
+        content = (row["extracted_text"] or "") + "\\n" + (row["ocr_text"] or "")
+        folder = destination_for(
+            row["name"], row["category"], row["title"] or "", row["author"] or "",
+            subject=row["subject"] or "", keywords=row["keywords"] or "",
+            language_hint=row["language_hint"] or "unknown", content=content,
+            ai_suggestion=ai_suggestion,
+        )
+        proposed_name = suggested_filename(row["name"], row["title"] or "", row["author"] or "", ai_suggestion)
         target_dir = safe_child(root, folder)
         target = target_dir / source.name
+        details = {"language":row["language_hint"] or "unknown",
+                   "title":row["title"] or ai_suggestion.get("title") or "",
+                   "author":row["author"] or ai_suggestion.get("author") or "",
+                   "suggested_name":proposed_name if proposed_name != source.name else "",
+                   "ai_used":bool(ai_suggestion)}
         if source.parent == target_dir:
-            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"already_organised"})
+            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"already_organised",**details})
         elif target.exists():
-            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"conflict","reason":"A file with this name already exists at the destination"})
+            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"conflict","reason":"A file with this name already exists at the destination",**details})
         else:
-            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"ready"})
+            plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"ready",**details})
     return {"root":str(root),"total":len(plan),"ready":sum(x["status"]=="ready" for x in plan),
             "already_organised":sum(x["status"]=="already_organised" for x in plan),
             "conflicts":sum(x["status"]=="conflict" for x in plan),"skipped":sum(x["status"]=="skipped" for x in plan),"items":plan}
