@@ -7,7 +7,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows.
 - Catalogue books, PDFs, Urdu/Arabic documents, media, electronics projects, software, games, archives and OS images across multiple drives.
 - Detect exact duplicates using SHA-256 without deleting anything.
 - Keep separate collections for personal and family libraries.
-- Add OCR and optional local Ollama AI enrichment in later milestones.
+- Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).\n- Add optional local Ollama AI enrichment in a later milestone.
 - Provide searchable inventory, storage analytics and a safe activity journal.
 
 ## Safety principles
@@ -27,6 +27,18 @@ uvicorn libraryai.main:app --reload
 ```
 
 Open http://127.0.0.1:8000. The server binds to localhost only. Local data is stored in `data/libraryai.db`.
+
+## Local OCR setup (optional)
+
+LibraryAI's OCR feature uses the free Tesseract engine; installing the Python packages alone is not enough.
+
+1. Install Tesseract OCR for Windows.
+2. During installation, include the English (`eng`), Urdu (`urd`) and Arabic (`ara`) language data you need.
+3. Ensure the Tesseract installation folder is on your Windows PATH. Alternatively, set `LIBRARYAI_TESSERACT_CMD` to the full path of `tesseract.exe`.
+4. Restart the LibraryAI server.
+5. Check `http://127.0.0.1:8000/api/ocr/status` to see which languages are available.
+
+In File Explorer, use **Run OCR** on a PDF. You can choose one or more languages and process up to 25 pages per run. OCR results are stored in LibraryAI's local database; the source PDF is never modified. The default is 10 pages per run, and PDFs larger than 100 MB are refused for safety.
 
 ## Configuration
 
