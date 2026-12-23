@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import tarfile
 import zipfile
 from pathlib import Path
@@ -19,8 +18,8 @@ def inspect_archive(path: Path) -> dict:
 
     def add_member(name: str, size: int, compressed: int | None = None, is_dir: bool = False):
         nonlocal total_uncompressed
-        safe_name = str(name).replace("\\\\", "/")[:2000]
-        if safe_name.startswith("/") or any(part == ".." for part in safe_name.split("/")):
+        safe_name = str(name).replace("\\", "/")[:2000]
+        if safe_name.startswith("/") or (len(safe_name) > 1 and safe_name[1] == ":") or any(part == ".." for part in safe_name.split("/")):
             flagged = True
         else:
             flagged = False
