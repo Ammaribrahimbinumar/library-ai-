@@ -5,9 +5,11 @@ A free, local-first digital library and multi-drive asset organiser for Windows.
 ## What it will do
 
 - Catalogue books, PDFs, Urdu/Arabic documents, media, electronics projects, software, games, archives and OS images across multiple drives.
+- Search indexed filenames, paths, extracted PDF text and saved OCR text.
 - Detect exact duplicates using SHA-256 without deleting anything.
 - Keep separate collections for personal and family libraries.
-- Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).\n- Add optional local Ollama AI enrichment in a later milestone.
+- Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).
+- Add optional local Ollama AI enrichment in a later milestone.
 - Provide searchable inventory, storage analytics and a safe activity journal.
 
 ## Safety principles
@@ -50,7 +52,7 @@ See [ROADMAP.md](ROADMAP.md) and [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Status
 
-Initial foundation: dashboard, SQLite schema, collection/root registration, read-only scanner and duplicate reporting. OCR, local AI and reversible file organisation are planned milestones.
+Initial foundation: dashboard, SQLite schema, collection/root registration, read-only scanner and duplicate reporting. Local OCR and full-text PDF search are implemented; local AI and reversible file organisation are planned milestones.
 
 ## License
 
