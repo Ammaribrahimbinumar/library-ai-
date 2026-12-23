@@ -64,17 +64,21 @@ def scan_root(root_id: int, *, job_id: int | None = None, hash_files: bool = Tru
         db.execute("UPDATE roots SET is_available=1,last_seen_at=CURRENT_TIMESTAMP WHERE id=?", (root_id,))
         if job_id is None:
             job_id = db.execute("INSERT INTO scan_jobs(root_id,status,started_at) VALUES (?,'running',CURRENT_TIMESTAMP)", (root_id,)).lastrowid
+        db.execute("UPDATE scan_jobs SET status='running',started_at=COALESCE(started_at,CURRENT_TIMESTAMP),message='Scanning files' WHERE id=?", (job_id,))
+        db.commit()
         seen = errors = reused = 0
         cancelled = False
         try:
             for path in iter_files(root):
                 control = db.execute("SELECT status,cancel_requested FROM scan_jobs WHERE id=?", (job_id,)).fetchone()
+                db.commit()
                 if control is None or control["cancel_requested"]:
                     cancelled = True
                     break
                 while control["status"] == "paused":
                     time.sleep(0.5)
                     control = db.execute("SELECT status,cancel_requested FROM scan_jobs WHERE id=?", (job_id,)).fetchone()
+                    db.commit()
                     if control is None or control["cancel_requested"]:
                         cancelled = True
                         break
