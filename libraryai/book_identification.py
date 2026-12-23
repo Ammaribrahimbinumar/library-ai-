@@ -28,7 +28,7 @@ def identify_book_pdf(path: Path, model: str | None = None, max_pages: int = 12)
             return {
                 "suggestion": {
                     "title": embedded_title, "author": embedded_author,
-                    "publisher": (metadata.get("producer") or "").strip(),
+                    "publisher": "",
                     "edition": "", "language": "", "category": "Book",
                     "confidence": 0.98,
                     "reasoning": "Title and author were both present in the PDF metadata; no page OCR was needed."
