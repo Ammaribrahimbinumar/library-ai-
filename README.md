@@ -52,7 +52,7 @@ LibraryAI can use a locally running Ollama model to suggest document titles, aut
 4. Open `http://127.0.0.1:8000/api/ai/ollama` to check the connection and installed models.
 5. In File Explorer, first extract PDF text or run OCR, then choose **AI Identify**.
 
-You can set `LIBRARYAI_OLLAMA_MODEL` to choose a default model and `LIBRARYAI_OLLAMA_URL` to change the local Ollama address. AI suggestions are stored separately and never automatically overwrite metadata, rename files or move files. A confidence score is provided, but suggestions still need human review.
+You can set `LIBRARYAI_OLLAMA_MODEL` to choose a default model and `LIBRARYAI_OLLAMA_URL` to change the local Ollama address. For image understanding, install a vision-capable model such as `qwen2.5vl:3b`; a text-only model cannot analyse covers or circuit images. File Explorer offers **AI Identify** for PDFs and **AI Identify Image** for supported image files. AI suggestions are stored separately and never automatically overwrite metadata, rename files or move files. A confidence score is provided, but suggestions still need human review.
 
 ## Configuration
 
