@@ -35,7 +35,7 @@ jobs:
       - name: Package Windows portable application
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path dist/LibraryAI -DestinationPath LibraryAI-windows-${{ runner.arch }}.zip
+        run: Compress-Archive -Path dist/LibraryAI -DestinationPath LibraryAI-Windows-Portable.zip
       - name: Install Inno Setup
         if: runner.os == 'Windows'
         run: choco install innosetup --yes --no-progress
@@ -45,13 +45,13 @@ jobs:
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\LibraryAI.iss'
       - name: Package macOS application bundle
         if: runner.os == 'macOS'
-        run: ditto -c -k --sequesterRsrc --keepParent dist/LibraryAI.app LibraryAI-macos-${{ runner.arch }}.zip
+        run: ditto -c -k --sequesterRsrc --keepParent dist/LibraryAI.app LibraryAI-macOS-Portable.zip
       - name: Build macOS disk image
         if: runner.os == 'macOS'
-        run: hdiutil create -volname LibraryAI -srcfolder dist/LibraryAI.app -ov -format UDZO LibraryAI-macos-${{ runner.arch }}.dmg
+        run: hdiutil create -volname LibraryAI -srcfolder dist/LibraryAI.app -ov -format UDZO LibraryAI-macOS.dmg
       - name: Package Linux portable application
         if: runner.os == 'Linux'
-        run: tar -czf LibraryAI-linux-${{ runner.arch }}.tar.gz -C dist LibraryAI
+        run: tar -czf LibraryAI-Linux-Portable.tar.gz -C dist LibraryAI
       - name: Build Debian package
         if: runner.os == 'Linux'
         run: bash packaging/linux/build_deb.sh
@@ -74,7 +74,7 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
-      - name: Publish release assets
+      - name: Publish GitHub Release with installers
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
