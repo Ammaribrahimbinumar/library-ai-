@@ -23,8 +23,8 @@ def inspect_image(path: Path) -> dict:
     try:
         with Image.open(path) as source:
             image_format = str(source.format or path.suffix.lstrip(".")).upper()
-            width, height = source.size
             image = ImageOps.exif_transpose(source).convert("RGB")
+            width, height = image.size
             variants = {
                 "original": _difference_hash(image),
                 "rotate90": _difference_hash(image.rotate(90, expand=True)),
