@@ -705,6 +705,31 @@ def run_scheduled_backup_now():
         raise HTTPException(status_code=409, detail=str(exc))
 
 
+@router.get("/backup/list-external")
+def list_external_database_backups(root_id: int, relative_path: str = "LibraryAI-Backups"):
+    with connect() as db:
+        root = db.execute("SELECT path FROM roots WHERE id=?", (root_id,)).fetchone()
+    if root is None:
+        raise HTTPException(status_code=404, detail="Registered backup drive not found")
+    root_path = Path(root["path"]).resolve()
+    relative = Path(relative_path)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Backup folder must be relative")
+    folder = (root_path / relative).resolve()
+    if not folder.is_relative_to(root_path):
+        raise HTTPException(status_code=400, detail="Backup folder escapes registered drive")
+    if not folder.is_dir():
+        return []
+    items = []
+    for path in sorted(folder.glob("libraryai-*.db"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            items.append({"filename": path.name, "size_bytes": path.stat().st_size,
+                          "modified_at": datetime.fromtimestamp(path.stat().st_mtime).isoformat()})
+        except OSError:
+            continue
+    return items
+
+
 @router.post("/backup/restore-external")
 def restore_external_database_backup(root_id: int, relative_path: str, filename: str):
     if not filename or Path(filename).name != filename or not filename.endswith(".db"):
