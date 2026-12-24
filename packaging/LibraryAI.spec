@@ -6,11 +6,11 @@ ROOT = Path(SPECPATH).resolve().parent
 
 fitz_datas, fitz_binaries, fitz_hidden = collect_all("pymupdf")
 hidden = (fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
-          + collect_submodules("libraryai"))
+          + collect_submodules("libraryai") + ["libraryai.main"])
 
 a = Analysis(
     [str(ROOT / "run_libraryai.py")],
-    pathex=[],
+    pathex=[str(ROOT)],
     binaries=fitz_binaries,
     datas=fitz_datas,
     hiddenimports=hidden,
