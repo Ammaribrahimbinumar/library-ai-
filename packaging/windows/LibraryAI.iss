@@ -14,6 +14,7 @@ DefaultDirName={autopf}\LibraryAI
 DefaultGroupName={#AppName}
 OutputDir=..\..
 OutputBaseFilename=LibraryAI-Windows-Setup
+SetupIconFile=..\\..\\assets\\libraryai.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
