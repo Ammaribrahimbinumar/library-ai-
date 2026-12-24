@@ -345,6 +345,9 @@ def start_setup() -> dict:
 
 
 def auto_start_setup() -> None:
+    # CI and controlled deployments can suppress network downloads during startup.
+    if os.environ.get("LIBRARYAI_DISABLE_AI_AUTOSTART", "").strip().lower() in {"1", "true", "yes", "on"}:
+        return
     # Called on first app launch; all model/runtime downloads happen in a background thread.
     try:
         status = setup_status()
