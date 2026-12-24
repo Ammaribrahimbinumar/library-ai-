@@ -235,3 +235,8 @@ Double-click `start_libraryai.bat` to create/use the local virtual environment, 
 - A macOS/Linux PyInstaller build script is provided. Windows setup, macOS DMG and Linux DEB packaging are configured in the release workflow; code signing and full target-platform validation remain outstanding.
 
 - Duplicate groups can be marked reviewed with a selected keep-copy; semantic circuit similarity is available when local AI image descriptions have been saved.
+
+
+## Built-in local AI
+
+LibraryAI automatically sets up a local Ollama runtime and downloads Qwen2.5-VL 3B on first launch. After the one-time download, AI runs locally and works offline. See [First-run setup](docs/SETUP.md).
