@@ -206,7 +206,7 @@ def _udf_info(path: Path) -> dict:
         if not dstring:
             return result
         used = dstring[-1]
-        payload = dstring[:max(0, min(used - 1, 127))]
+        payload = dstring[:max(0, min(used, 127))]
         if payload:
             compression = payload[0]
             if compression == 8:
