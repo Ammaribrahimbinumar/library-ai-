@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[1]
+    candidates = [root / "dist" / "LibraryAI" / "LibraryAI.exe",
+                  root / "dist" / "LibraryAI" / "LibraryAI"]
+    executable = next((path for path in candidates if path.is_file()), None)
+    if executable is None:
+        raise SystemExit("PyInstaller executable was not found under dist/LibraryAI.")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    with tempfile.TemporaryDirectory(prefix="libraryai-smoke-") as data:
+        env = os.environ.copy()
+        env["LIBRARYAI_HOST"] = "127.0.0.1"
+        env["LIBRARYAI_PORT"] = str(port)
+        env["LIBRARYAI_DATA_DIR"] = data
+        process = subprocess.Popen([str(executable)], cwd=str(executable.parent),
+                                   env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   text=True)
+        try:
+            deadline = time.monotonic() + 45
+            last_error = ""
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    output = process.stdout.read() if process.stdout else ""
+                    raise SystemExit(f"Packaged app exited early ({process.returncode}).\n{output[-8000:]}")
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response:
+                        payload = json.loads(response.read().decode("utf-8"))
+                    if payload.get("status") == "ok":
+                        print(f"Frozen application smoke test passed: {payload}")
+                        return 0
+                except Exception as exc:
+                    last_error = str(exc)
+                time.sleep(0.5)
+            output = process.stdout.read() if process.stdout else ""
+            raise SystemExit(f"Packaged app did not become healthy: {last_error}\n{output[-8000:]}")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
