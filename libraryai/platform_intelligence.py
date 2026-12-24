@@ -4,6 +4,8 @@ import json
 import plistlib
 import re
 import struct
+import shutil
+import subprocess
 import tarfile
 import zipfile
 import xml.etree.ElementTree as ET
