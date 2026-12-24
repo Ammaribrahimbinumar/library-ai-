@@ -333,9 +333,16 @@ def semantic_similar_images(limit: int = 1500):
             suggestion = data.get("suggestion", data) if isinstance(data, dict) else {}
         except (TypeError, ValueError):
             continue
+        if not isinstance(suggestion, dict):
+            continue
         circuit_type = _normalise(str(suggestion.get("circuit_type") or ""))
         circuit_name = _normalise(str(suggestion.get("circuit_name") or ""))
-        components = {_normalise(str(x)) for x in suggestion.get("major_components", []) if str(x).strip()}
+        raw_components = suggestion.get("major_components") or []
+        if isinstance(raw_components, str):
+            raw_components = re.split(r"[,;\\n]+", raw_components)
+        if not isinstance(raw_components, (list, tuple, set)):
+            raw_components = []
+        components = {_normalise(str(x)) for x in raw_components if str(x).strip()}
         if circuit_type or circuit_name:
             items.append({"file_id": row["id"], "name": row["name"], "path": row["path"],
                           "root_label": row["root_label"], "circuit_type": circuit_type,
