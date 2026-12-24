@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=LibraryAI
+Comment=Local-first digital library and file intelligence manager
+Exec=libraryai
+Terminal=false
+Type=Application
+Categories=Utility;Office;FileTools;
+StartupNotify=true
