@@ -110,7 +110,7 @@ Use empty strings or empty arrays for unknown information. confidence must be a 
 For circuit diagrams, category should be "Electronics/Circuit Diagrams" and suggested_filename should be a concise safe filename without an extension. Never invent labels, values or components.
 """
     if visible_text.strip():
-        prompt += "\\n\\nOCR text detected in the image (may contain recognition errors):\\n" + visible_text[:12000]
+        prompt += "\n\nOCR text detected in the image (may contain recognition errors):\n" + visible_text[:12000]
     payload = {"model": selected, "prompt": prompt, "images": [encoded], "stream": False,
                "format": "json", "options": {"temperature": 0.1}}
     request = Request(ollama_url() + "/api/generate",
