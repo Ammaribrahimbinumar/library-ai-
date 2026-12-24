@@ -22,7 +22,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.
 - Batch-index rotation- and centre-crop-aware image fingerprints, find visually similar image groups, and compare saved AI circuit descriptions for semantic circuit matches.
 - Compare inspected audio/video duration and stream metadata to surface possible media duplicates for review.
-- Record Windows volume serial numbers where available (or OS device IDs on macOS/Linux), track capacity, flag changed identities, and detect reconnects without silently remapping drives.
+- Record Windows volume serials, macOS volume/media UUIDs and Linux volume UUIDs/disk serials where available (with OS device-ID fallback), track capacity and flag changed identities without silently remapping drives.
 - Run static executable/script risk triage without executing files, with optional user-triggered local ClamAV scanning (no auto-quarantine or deletion).
 - Export the catalogue, create consistent local SQLite backups, schedule integrity-checked backups to a different registered volume, and restore local/off-drive backups with a pre-restore safety copy.
 - Use a first-run setup status endpoint and Windows/macOS/Linux build scripts.
