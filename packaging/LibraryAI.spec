@@ -29,6 +29,29 @@ exe = EXE(
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="LibraryAI")
 
+
+# Separate console helper used by the Windows installer to download and install
+# the local Ollama runtime/model before the installer finishes.
+ai_a = Analysis(
+    [str(ROOT / "install_ai.py")],
+    pathex=[str(ROOT)],
+    binaries=fitz_binaries + zstd_binaries,
+    datas=fitz_datas + zstd_datas,
+    hiddenimports=hidden + zstd_hidden,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
+)
+ai_pyz = PYZ(ai_a.pure)
+ai_exe = EXE(
+    ai_pyz, ai_a.scripts, ai_a.binaries, ai_a.datas, [],
+    name="LibraryAI-AI-Setup",
+    debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
+    console=True,
+)
+
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
