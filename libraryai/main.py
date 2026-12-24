@@ -670,14 +670,14 @@ def get_file_metadata(file_id: int):
 def duplicates():
     with connect() as db:
         groups = db.execute("""SELECT sha256,COUNT(*) AS copies,SUM(size_bytes) AS total_bytes
-            FROM files WHERE sha256 IS NOT NULL GROUP BY sha256 HAVING COUNT(*)>1
+            FROM files WHERE sha256 IS NOT NULL AND scan_status<>'missing' GROUP BY sha256 HAVING COUNT(*)>1
             ORDER BY copies DESC,total_bytes DESC""").fetchall()
         result = []
         for group in groups:
             rows = db.execute("""SELECT f.id,f.name,f.path,f.size_bytes,f.modified_at,
                 r.path AS root_path,r.label AS root_label,r.is_available,c.name AS collection_name
                 FROM files f JOIN roots r ON r.id=f.root_id JOIN collections c ON c.id=r.collection_id
-                WHERE f.sha256=? ORDER BY r.is_available DESC,f.path COLLATE NOCASE""",
+                WHERE f.sha256=? AND f.scan_status<>'missing' ORDER BY r.is_available DESC,f.path COLLATE NOCASE""",
                 (group["sha256"],)).fetchall()
             files = [dict(row) for row in rows]
             def score(item):
