@@ -1,15 +1,21 @@
 # Platform build notes
 
-LibraryAI is a Python local web application. The same source runs on Windows, macOS and Linux, but a native installer must be built and tested on each target operating system.
+LibraryAI is a Python local web application with platform-specific portable PyInstaller builds.
 
 ## Windows
-Run `build_windows.bat`. It creates an initial PyInstaller onedir distribution under `dist/LibraryAI`. It is not code-signed and is not an MSI installer.
+Run `build_windows.bat`. It creates `dist/LibraryAI` and runs a startup/API health smoke test. The build is portable but unsigned; it is not an MSI installer.
 
 ## macOS and Linux
-Run `sh build_unix.sh` on the target machine. The build output is platform-specific; do not copy a Linux binary to macOS or vice versa. macOS signing/notarisation and Linux DEB/RPM/AppImage packaging are not included yet.
+Run `sh build_unix.sh` on the target machine. The build output is platform-specific; do not copy a Linux binary to macOS or vice versa. macOS signing/notarisation and native Linux DEB/RPM/AppImage packages are not included.
+
+## CI builds
+The GitHub Actions workflow tests Python 3.11, 3.12 and 3.13 on Windows, macOS and Linux. It also builds and starts the packaged application on all three operating systems and uploads per-platform artifacts for 14 days. Open the repository's **Actions** tab, select the latest successful **Tests** run, and download the matching `LibraryAI-<platform>-py<version>` artifact.
 
 ## Runtime data
-Keep `data/libraryai.db` and the `data/backups/` directory outside the packaged executable directory and back them up separately. The local web server should remain bound to `127.0.0.1` unless the operator deliberately configures a protected network deployment.
+Packaged builds store the database and backups in the standard per-user application-data folder for each operating system. Source runs use `data/libraryai.db`. Set `LIBRARYAI_DATA_DIR` to override either location. Never place the live database inside the packaged executable folder.
 
-## Validation status
-Build scripts are provided, but platform builds have not yet been executed or smoke-tested. Python, PyInstaller and optional native tools (Tesseract, FFmpeg/FFprobe, Ollama) must be installed separately as required. A generated executable is not a substitute for validating the API, file operations, permissions, drive handling and restore flow on the target OS.
+## External tools
+Tesseract, Ollama, FFmpeg/FFprobe, ClamAV, `msiinfo` and `unsquashfs` are optional external tools and are not bundled. Install only the tools you need, and keep their signatures/models updated where applicable.
+
+## Validation limits
+CI validates the automated tests and confirms the packaged server responds to `/api/health`. It does not validate your personal external drives, permissions, Tesseract language packs, Ollama model downloads, antivirus signatures or every optional installer format. Do a small first scan on a test folder and make a backup before organising important data.
