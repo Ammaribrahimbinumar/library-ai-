@@ -1,12 +1,25 @@
-# PyInstaller onedir build. Local data remains outside the executable bundle.
-from PyInstaller.utils.hooks import collect_submodules
+# PyInstaller onedir build. Runtime data is stored in the user's data directory.
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-hidden = collect_submodules("uvicorn") + collect_submodules("fitz")
+fitz_datas, fitz_binaries, fitz_hidden = collect_all("fitz")
+hidden = fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
+
 a = Analysis(
-    ["run_libraryai.py"], pathex=[], binaries=[], datas=[], hiddenimports=hidden,
-    hookspath=[], hooksconfig={}, runtime_hooks=[], excludes=[], noarchive=False,
+    ["run_libraryai.py"],
+    pathex=[],
+    binaries=fitz_binaries,
+    datas=fitz_datas,
+    hiddenimports=hidden,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="LibraryAI", debug=False,
-          bootloader_ignore_signals=False, strip=False, upx=True, console=True)
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=True, name="LibraryAI")
+exe = EXE(
+    pyz, a.scripts, [], exclude_binaries=True, name="LibraryAI",
+    debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
+    console=True,
+)
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="LibraryAI")
