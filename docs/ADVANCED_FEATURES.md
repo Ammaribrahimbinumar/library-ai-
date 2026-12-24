@@ -33,4 +33,11 @@ start_libraryai.bat creates/uses a virtual environment and launches the local se
 - Drive identity is best-effort, not a cryptographically verified hardware identity.
 - Similarity results are review-only. No duplicate deletion is implemented.
 - Backups are created locally; automatic off-device backup scheduling is not yet implemented.
-- The UI is a local web dashboard. Native desktop installers and macOS/Linux packaged builds still need platform-specific validation.
+- The UI is a local web dashboard. Platform-specific PyInstaller build scripts exist, but macOS/Linux packages, code signing and native installers still need target-platform validation.
+
+
+## Improved package metadata
+MSIX/APPX package manifests are read from the ZIP container without installing or executing the package. Java archive manifests are read for implementation name, version and vendor. MSI database internals, APK binary XML, macOS installer payloads, Flatpak/Snap and UDF internals remain incomplete; no package is mounted, installed or executed.
+
+## Evidence-scored organisation
+Organisation previews now include classification confidence, matched topic evidence and a manual-review flag. Local AI confidence is blended with file metadata and text evidence; it does not override the safety preview or silently apply suggested filenames. Low-evidence items remain visibly reviewable.
