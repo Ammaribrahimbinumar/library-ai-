@@ -27,6 +27,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+Name: "installai"; Description: "Download and install the local AI engine and model now (about 3.2 GB; requires internet and about 8 GB free)"; GroupDescription: "Local AI setup:"; Flags: checkedonce
 
 [Files]
 Source: "..\..\dist\LibraryAI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
