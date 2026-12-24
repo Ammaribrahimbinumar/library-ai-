@@ -1,6 +1,6 @@
 # LibraryAI Roadmap and completion status
 
-This roadmap distinguishes implemented code from work that still requires engineering or real-device validation. The v0.1.2 release is published; that does not mean every advanced item below is complete.
+This roadmap distinguishes implemented code from work that still requires engineering or real-device validation. The v0.1.3 release is published; that does not mean every advanced item below is complete.
 
 ## Completed and included in v0.1.2
 
