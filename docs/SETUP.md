@@ -41,7 +41,7 @@ Model downloads use local disk space and may take time. Model speed depends on a
 
 1. Create separate collections for each owner's library (for example, personal and family).
 2. Register one folder or drive at a time. Registration does not scan it.
-3. Check drive availability and refresh drive identities before indexing important external drives.
+3. Check drive availability and refresh drive identities before indexing important external drives. If a drive identity changes, LibraryAI blocks scanning until you physically verify the device and explicitly acknowledge it.
 4. Start a background scan. Wait for it to finish before disconnecting the drive.
 5. Run PDF information extraction or OCR only when needed. OCR requires Tesseract plus the language packs you select.
 6. Run local AI only after installing Ollama and a compatible local model.
