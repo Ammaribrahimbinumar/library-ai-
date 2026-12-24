@@ -10,7 +10,7 @@ if sys.platform == "win32":
 elif sys.platform == "darwin":
     APP_ICON = str(ASSETS / "libraryai.icns")
 else:
-    APP_ICON = str(ASSETS / "libraryai.png")
+    APP_ICON = None
 fitz_datas, fitz_binaries, fitz_hidden = collect_all("pymupdf")
 zstd_datas, zstd_binaries, zstd_hidden = collect_all("zstandard")
 hidden = (fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
