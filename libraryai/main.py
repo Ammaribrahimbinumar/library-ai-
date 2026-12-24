@@ -1162,7 +1162,7 @@ async function askLibraryAssistant(){
  input.value="";
  try{
   const result=await api("/api/assistant/plan",{method:"POST",body:JSON.stringify({prompt:promptText,history:assistantHistory.slice(0,-1)})});
-  assistantHistory.push({role:"assistant",content:result.message||""});
+  assistantHistory.push({role:"assistant",content:[result.message||"",...(result.questions||[])].join("\\n")});
   conversation.innerHTML+='<div class="item"><strong>LibraryAI</strong><div>'+esc(result.message||"")+'</div>'+(result.questions||[]).map(q=>'<p><strong>'+esc(q)+'</strong></p>').join("")+'</div>';
   assistantSelections=result.selections||[];
   if(result.questions&&result.questions.length){
