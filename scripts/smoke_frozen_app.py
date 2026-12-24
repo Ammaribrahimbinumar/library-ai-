@@ -12,11 +12,14 @@ from pathlib import Path
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
-    candidates = [root / "dist" / "LibraryAI" / "LibraryAI.exe",
-                  root / "dist" / "LibraryAI" / "LibraryAI"]
+    candidates = [
+        root / "dist" / "LibraryAI.app" / "Contents" / "MacOS" / "LibraryAI",
+        root / "dist" / "LibraryAI" / "LibraryAI.exe",
+        root / "dist" / "LibraryAI" / "LibraryAI",
+    ]
     executable = next((path for path in candidates if path.is_file()), None)
     if executable is None:
-        raise SystemExit("PyInstaller executable was not found under dist/LibraryAI.")
+        raise SystemExit("Native LibraryAI executable was not found. Expected a Windows/Linux dist/LibraryAI binary or macOS dist/LibraryAI.app bundle.")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
