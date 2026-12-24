@@ -18,7 +18,9 @@ def main() -> None:
         browser_host = "127.0.0.1" if bind_host in {"0.0.0.0", "::"} else bind_host
         url = f"http://{browser_host}:{bind_port}"
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    uvicorn.run(app, host=bind_host, port=bind_port, reload=False)
+    # Packaged GUI/console=False builds may have sys.stderr=None. Disable Uvicorn's
+    # default dictConfig formatter, which calls stderr.isatty() during startup.
+    uvicorn.run(app, host=bind_host, port=bind_port, reload=False, log_config=None)
 
 
 if __name__ == "__main__":
