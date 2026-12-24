@@ -1,5 +1,7 @@
 #define AppName "LibraryAI"
-#define AppVersion "0.1.0"
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
 #define AppPublisher "LibraryAI"
 #define AppExeName "LibraryAI.exe"
 
