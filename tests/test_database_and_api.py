@@ -76,3 +76,18 @@ def test_frozen_data_directories_are_per_user_and_platform_safe(tmp_path, monkey
     monkeypatch.setattr(config.sys, 'platform', 'linux')
     monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'xdg'))
     assert config.data_directory() == tmp_path / 'xdg' / 'libraryai'
+
+def test_pdf_metadata_and_text_extraction(tmp_path):
+    import pymupdf
+    from libraryai.document_intelligence import analyze_pdf
+    path = tmp_path / 'sample.pdf'
+    document = pymupdf.open()
+    page = document.new_page()
+    page.insert_text((72, 72), 'LibraryAI sample electronics reference')
+    document.set_metadata({'title':'Electronics Reference','author':'Test Author'})
+    document.save(path)
+    document.close()
+    result = analyze_pdf(path)
+    assert result['title'] == 'Electronics Reference'
+    assert result['author'] == 'Test Author'
+    assert 'electronics reference' in result['extracted_text'].lower()
