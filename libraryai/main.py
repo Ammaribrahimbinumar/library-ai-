@@ -998,7 +998,7 @@ async function scanRoot(id){
   const job=started.job_id;
   const panel=document.getElementById("scanProgress");
   panel.style.display="block";
-  panel.innerHTML='<strong>Scan job #'+job+'</strong><div id="scanStatus">Starting…</div><div class="progress"><div id="scanBar"></div></div><div id="scanCount">0 files indexed</div><div class="row"><button class="secondary" onclick="controlScan('+job+',\'pause\')">Pause</button><button class="secondary" onclick="controlScan('+job+',\'resume\')">Resume</button><button class="secondary" onclick="controlScan('+job+',\'cancel\')">Cancel</button></div>';
+  panel.innerHTML='<strong>Scan job #'+job+'</strong><div id="scanStatus">Starting…</div><div class="progress"><div id="scanBar"></div></div><div id="scanCount">0 files indexed</div><div class="row"><button class="secondary" onclick="controlScan('+job+',\\'pause\\')">Pause</button><button class="secondary" onclick="controlScan('+job+',\\'resume\\')">Resume</button><button class="secondary" onclick="controlScan('+job+',\\'cancel\\')">Cancel</button></div>';
   if(activeScanTimer)clearInterval(activeScanTimer);
   const poll=async()=>{
    try{
