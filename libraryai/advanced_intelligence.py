@@ -655,7 +655,7 @@ def remap_registered_root(root_id: int, new_path: str, confirm: bool = False):
     device, filesystem, total, free = _device_identity(target_root)
     with connect() as db:
         db.execute("UPDATE roots SET path=?,is_available=1 WHERE id=?", (str(target_root), root_id))
-        db.executemany("UPDATE files SET path=?,scan_status=?,indexed_at=CURRENT_TIMESTAMP WHERE id=?", file_updates)
+        db.executemany("UPDATE files SET path=?,scan_status=?,sha256=NULL,indexed_at=CURRENT_TIMESTAMP WHERE id=?", file_updates)
         db.executemany("UPDATE organisation_operations SET source_path=?,destination_path=? WHERE id=?", operation_updates)
         db.execute("""INSERT INTO drive_identity(root_id,device_id,filesystem,total_bytes,free_bytes,last_verified_at,identity_changed)
             VALUES (?,?,?,?,?,CURRENT_TIMESTAMP,0) ON CONFLICT(root_id) DO UPDATE SET
