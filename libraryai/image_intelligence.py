@@ -8,24 +8,35 @@ from PIL import Image, ImageOps
 SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 
 
+def _difference_hash(image: Image.Image) -> str:
+    image = image.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
+    pixels = list(image.getdata())
+    value = 0
+    for y in range(8):
+        for x in range(8):
+            value = (value << 1) | (1 if pixels[y * 9 + x] > pixels[y * 9 + x + 1] else 0)
+    return f"{value:016x}"
+
+
 def inspect_image(path: Path) -> dict:
-    """Read basic image metadata and compute a 64-bit difference hash without modifying the source."""
+    """Read image metadata and rotation/crop-tolerant perceptual variants without modifying the source."""
     try:
         with Image.open(path) as source:
             image_format = str(source.format or path.suffix.lstrip(".")).upper()
             width, height = source.size
-            image = ImageOps.exif_transpose(source).convert("L")
-            image = image.resize((9, 8), Image.Resampling.LANCZOS)
-            pixels = list(image.getdata())
-            bits = []
-            for y in range(8):
-                for x in range(8):
-                    bits.append(1 if pixels[y * 9 + x] > pixels[y * 9 + x + 1] else 0)
-            value = 0
-            for bit in bits:
-                value = (value << 1) | bit
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            variants = {
+                "original": _difference_hash(image),
+                "rotate90": _difference_hash(image.rotate(90, expand=True)),
+                "rotate180": _difference_hash(image.rotate(180, expand=True)),
+                "rotate270": _difference_hash(image.rotate(270, expand=True)),
+            }
+            crop = image.crop((int(width * 0.05), int(height * 0.05),
+                               max(int(width * 0.95), 1), max(int(height * 0.95), 1)))
+            variants["center_crop"] = _difference_hash(crop)
             return {"width": width, "height": height, "format": image_format,
-                    "perceptual_hash": f"{value:016x}", "aspect_ratio": round(width / height, 4) if height else 0}
+                    "perceptual_hash": variants["original"], "variant_hashes": variants,
+                    "aspect_ratio": round(width / height, 4) if height else 0}
     except Exception as exc:
         raise ValueError(f"Could not inspect image: {exc}") from exc
 
