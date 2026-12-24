@@ -16,6 +16,7 @@ from .document_intelligence import analyze_pdf
 from .ocr import ocr_pdf, ocr_status
 from .image_ocr import ocr_image
 from .ollama import ollama_status, identify_document, identify_image
+from .ai_manager import setup_status as ai_setup_status, start_setup as start_ai_setup, auto_start_setup
 from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
@@ -34,6 +35,7 @@ async def lifespan(_: FastAPI):
     from .advanced_intelligence import recover_stale_scans
     recover_stale_scans()
     start_backup_scheduler()
+    threading.Thread(target=auto_start_setup, name="LibraryAI-AI-autostart", daemon=True).start()
     yield
 
 
@@ -483,6 +485,15 @@ def get_media_metadata(file_id: int):
 @app.get("/api/ai/ollama")
 def get_ollama_status():
     return ollama_status()
+
+@app.get("/api/ai/setup")
+def get_ai_setup_status():
+    return ai_setup_status()
+
+
+@app.post("/api/ai/setup/start")
+def begin_ai_setup():
+    return start_ai_setup()
 
 
 @app.post("/api/files/{file_id}/identify")
@@ -1018,6 +1029,14 @@ pre{font:12px/1.45 Consolas,"Courier New",monospace}
 <form id="rootForm"><label>COLLECTION</label><select id="collectionSelect" required></select><label>FOLDER PATH</label><input id="rootPath" placeholder="e.g. E:\\Books" required>
 <label>LABEL (OPTIONAL)</label><input id="rootLabel" placeholder="Uncle's external SSD"><button type="submit">Register folder</button></form><div id="rootList" class="muted"></div></div>
 </section>
+<section class="panel" id="aiSetupPanel" style="margin-top:16px;border-color:#c8d8ee">
+<div class="row" style="justify-content:space-between;align-items:center"><h3><span class="heading-icon">🧠</span> Built-in local AI</h3><span class="muted" id="aiSetupBadge">Checking…</span></div>
+<p class="muted">LibraryAI can prepare its own local AI engine and download a vision model once. After setup, analysis runs on this computer and works offline. No API key or subscription.</p>
+<div id="aiSetupMessage" class="muted">Checking AI engine and model…</div>
+<div style="height:10px;background:#e8edf3;border-radius:8px;overflow:hidden;margin:12px 0"><div id="aiSetupBar" style="height:100%;width:0;background:#356fba;transition:width .3s"></div></div>
+<div class="row" style="justify-content:space-between;align-items:center"><span id="aiSetupProgress" class="muted">One-time download; model is about 3.2 GB.</span><button id="aiSetupRetry" class="secondary">Set up / Retry AI</button></div>
+<p class="muted" style="font-size:12px;margin-top:8px">The local engine may require additional disk space. LibraryAI verifies the runtime download and stores the model in its private application-data folder.</p>
+</section>
 <section class="panel" style="margin-top:16px">
 <div class="row" style="justify-content:space-between"><h3><span class="heading-icon">📁</span> File Explorer</h3><span class="muted" id="fileCount">Search your indexed catalogue</span></div>
 <div class="row"><input id="fileQuery" placeholder="Search names, paths or extracted document text…" style="flex:2;min-width:220px">
@@ -1268,6 +1287,26 @@ document.getElementById("fileCategory").onchange=()=>{fileOffset=0;searchFiles()
 document.getElementById("prevFiles").onclick=()=>{fileOffset=Math.max(0,fileOffset-50);searchFiles()};
 document.getElementById("nextFiles").onclick=()=>{fileOffset+=50;searchFiles()};
 
+async function refreshAiSetup(){
+ try{
+  const s=await api("/api/ai/setup");
+  const badge=document.getElementById("aiSetupBadge"),msg=document.getElementById("aiSetupMessage"),bar=document.getElementById("aiSetupBar"),progress=document.getElementById("aiSetupProgress"),btn=document.getElementById("aiSetupRetry");
+  if(s.model_ready||s.status==="ready"){
+   badge.textContent="AI ready";msg.textContent=s.message||"Local AI is ready. Your prompts and files stay on this computer.";bar.style.width="100%";progress.textContent="Model installed: "+(s.recommended_model||"Qwen vision model");btn.textContent="Check AI status";btn.disabled=false;
+  }else{
+   const busy=["checking","preparing_runtime","downloading_runtime","downloading_model"].includes(s.status);
+   badge.textContent=busy?"Setting up…":(s.status==="error"?"Needs attention":"Not ready");
+   msg.textContent=s.error?("Setup error: "+s.error):(s.message||"Preparing local AI setup.");
+   bar.style.width=Math.max(0,Math.min(100,s.percent||0))+"%";
+   progress.textContent=s.total?Math.round((s.downloaded||0)/1048576)+" / "+Math.round(s.total/1048576)+" MB · "+(s.percent||0)+"%":"The first-time setup downloads the local runtime and a 3.2 GB vision model.";
+   btn.textContent=busy?"Setup running…":"Set up / Retry AI";btn.disabled=busy;
+  }
+ }catch(e){document.getElementById("aiSetupMessage").textContent=e.message}
+}
+document.getElementById("aiSetupRetry").onclick=async()=>{
+ try{await api("/api/ai/setup/start",{method:"POST"});await refreshAiSetup()}catch(e){alert(e.message)}
+};
+refreshAiSetup();setInterval(refreshAiSetup,2500);
 async function loadDriveStatus(){try{const d=await api("/api/drives");document.getElementById("driveStatus").innerHTML=d.length?d.map(x=>'<div class="item"><strong>'+esc(x.label||x.path)+'</strong> · <span class="'+(x.is_available?'status':'muted')+'">'+(x.is_available?'Available':'Disconnected')+'</span><div class="muted">'+esc(x.collection_name)+' · Last scan: '+esc(x.last_scan_status||'Never')+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div></div>').join(""):'No drives registered.'}catch(e){document.getElementById("driveStatus").textContent=e.message}}
 async function advancedRequest(url,opts){const out=document.getElementById("advancedOutput");out.textContent="Working…";try{const d=await api(url,opts);out.textContent=JSON.stringify(d,null,2);return d}catch(e){out.textContent="Error: "+e.message;throw e}}
 document.getElementById("setupChecklist").onclick=()=>advancedRequest("/api/setup/status");
