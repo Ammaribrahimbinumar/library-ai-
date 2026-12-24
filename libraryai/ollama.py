@@ -18,7 +18,7 @@ def ollama_url() -> str:
 
 
 def default_model() -> str:
-    return os.environ.get("LIBRARYAI_OLLAMA_MODEL", "").strip()
+    return os.environ.get("LIBRARYAI_OLLAMA_MODEL", "qwen2.5vl:3b").strip()
 
 
 def ollama_status() -> dict:
