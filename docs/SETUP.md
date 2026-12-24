@@ -1,57 +1,69 @@
 # First-run setup
 
-## Windows
+## Recommended installation
 
-1. Install Python 3.11 or newer.
-2. Double-click `start_libraryai.bat`. It creates a virtual environment and installs the required Python packages.
-3. The launcher opens `http://127.0.0.1:8000` in your browser. Keep the terminal window open while using LibraryAI.
+1. Download the correct installer from the [latest GitHub release](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest).
+2. Install and launch LibraryAI.
+3. Keep internet access enabled for the first AI setup. The app may download its managed local runtime and Qwen2.5-VL 3B model (about 3.2 GB). Allow roughly 8 GB free for download and extraction.
+4. Wait until the dashboard's AI panel reports **AI ready**. If setup is interrupted, use Retry.
+5. The dashboard opens in your browser at `http://127.0.0.1:8000`. Keep LibraryAI running while using it.
 
-## macOS and Linux
+## Run from source (developers)
 
-1. Install Python 3.11 or newer.
-2. From the repository folder, run:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+**Windows PowerShell**
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 python run_libraryai.py
 ```
 
-3. The launcher opens `http://127.0.0.1:8000` in your browser. Keep the terminal window open.
+**macOS / Linux**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run_libraryai.py
+```
 
-## Built-in local AI (automatic setup)
+## AI privacy and offline use
 
-LibraryAI automatically checks for a compatible local Ollama engine on first launch. If one is not available, it downloads an official platform runtime into LibraryAI's per-user application-data folder, starts it locally, and downloads the Qwen2.5-VL 3B vision-language model (about 3.2 GB). The same model handles text and images, including book covers and circuit diagrams.
+- The managed Ollama runtime and model are stored in the per-user application-data directory.
+- AI prompts, document text and images are sent to the local Ollama service on this computer, not a cloud AI API.
+- The one-time runtime/model download requires internet. After setup, local inference works offline.
+- Existing compatible local Ollama installations may be reused. The app checks the local service and model status.
+- Model speed depends on available RAM/VRAM and GPU drivers. Large models may use system RAM when GPU memory is insufficient.
+- Check `/api/ai/setup` and `/api/ai/ollama` for diagnostics.
 
-- Internet is required for the one-time runtime and model download. After setup, AI runs locally and works offline.
-- The AI setup panel shows download progress and lets you retry if setup is interrupted.
-- Existing compatible Ollama installations are reused. Older versions are left untouched; LibraryAI uses its own managed runtime on a separate local port.
-- When LibraryAI manages the runtime, model files are stored in LibraryAI's application-data directory. If an existing Ollama service is reused, its configured model directory is used instead. Ensure several GB of free disk space.
-- AI prompts, document text and images are sent only to the local Ollama service on your computer, not to a cloud AI API.
-- Runtime packages are obtained from official Ollama GitHub releases and checked against the published SHA-256 digest where available.
+## Add your libraries
 
-Model speed depends on available RAM/VRAM and GPU drivers. A smaller GPU may offload only part of the model to system RAM.
+1. Use **Set up your library with AI** and describe the drives and collections you want, for example: keep personal study material separate from a family member's external drive.
+2. The assistant discovers candidate folders, asks clarifying questions when needed and proposes collection names and roots.
+3. Review the proposed selections and apply them. Applying registers folders and starts read-only catalogue scans; it does not move, rename or delete source files.
+4. Alternatively, create a collection manually, then register one or more existing folders under it. If a new collection does not appear in the selector, click **Refresh collections**; newly created collections are selected automatically.
+5. Wait for scans to complete. Reconnect external drives at their original paths before rescanning. A changed drive identity requires explicit verification.
 
-## First use
+The conversational folder discovery is intentionally bounded and does not recursively enumerate every directory on every drive. It skips system/hidden folders and cannot access paths denied by the operating system.
 
-1. Wait until the built-in AI panel reports **AI ready**.
-2. In **Set up your library with AI**, describe your drives and the people/libraries they contain in plain language. For example: "Keep my study books separate from my uncle's external SSD, which contains Urdu/Arabic books, Islamic media and electronics projects."
-3. LibraryAI discovers likely user folders and mounted drives, asks clarifying questions, then proposes collection names and folder selections. Answer in the same prompt box.
-4. Review the selected paths and click **Register selected folders & start read-only scans**. This creates collections and starts background scans; it does not move, rename or delete source files.
-5. Check drive availability and refresh drive identities before indexing important external drives. If a drive identity changes, LibraryAI blocks scanning until you physically verify the device and explicitly acknowledge it.
-6. Run PDF information extraction or OCR when needed. OCR requires Tesseract plus the language packs you select.
-7. Create a database backup before large organisation operations. Review the organisation preview and use undo if needed.
+## OCR and optional native tools
 
-Manual collection and folder registration remains available below the AI assistant for advanced use.
+- PDF and image OCR require Tesseract plus the language data you need: `eng`, `urd`, and/or `ara`. Set `LIBRARYAI_TESSERACT_CMD` if Tesseract is not on PATH.
+- Audio/video metadata uses FFprobe (provided by FFmpeg).
+- RAR/7z archive listing and some package metadata readers need optional Python packages or system tools listed in `requirements-optional.txt` and the README.
+- ClamAV scanning is optional and user-triggered. It is not automatically installed or used.
 
-## Data and safety
+## Data locations
 
-- Source runs store data in `data/libraryai.db`.
-- Packaged builds use the standard per-user application-data folder for Windows, macOS or Linux.
-- `LIBRARYAI_DATA_DIR` overrides the data location.
-- The server binds to `127.0.0.1` by default and is intended for local use.
-- Do not register the same physical drive under unrelated collection roots unless duplicate catalogue entries are intentional.
-- Never point LibraryAI at system folders or drives containing files you do not want indexed.
-- Scanning is read-only. Duplicate detection never deletes files. Organiser moves are previewed and journalled for undo.
+- Source-run database: `data/libraryai.db`.
+- Packaged builds use the OS per-user application-data folder.
+- Set `LIBRARYAI_DATA_DIR` to override the database/data directory.
+- The server binds to `127.0.0.1` by default.
+
+## Safety and backups
+
+- Scanning and indexing are read-only.
+- Organisation previews moves first, never overwrites, and records operations for undo.
+- Directory deletion only removes empty directories.
+- Duplicate and similarity results are review-only; no duplicate files are automatically deleted.
+- LibraryAI does not execute installers/scripts or mount disk images.
+- Back up the catalogue before major organisation work. Off-device scheduled backups require the destination drive to be connected at the scheduled time.
