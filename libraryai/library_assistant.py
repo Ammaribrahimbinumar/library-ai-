@@ -155,6 +155,15 @@ Rules:
             "reason": str(item.get("reason") or "").strip()[:500],
         })
     questions = [str(q).strip()[:500] for q in parsed.get("questions", [])[:3] if str(q).strip()]
+    # Never register overlapping roots; it would catalogue the same files twice.
+    non_overlapping = []
+    for item in sorted(selections, key=lambda x: len(Path(x["path"]).parts), reverse=True):
+        candidate = Path(item["path"])
+        if any(candidate == Path(existing["path"]) or candidate in Path(existing["path"]).parents
+               or Path(existing["path"]) in candidate.parents for existing in non_overlapping):
+            continue
+        non_overlapping.append(item)
+    selections = non_overlapping
     message = str(parsed.get("message") or "").strip()[:1500]
     if questions:
         selections = []
