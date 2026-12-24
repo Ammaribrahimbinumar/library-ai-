@@ -100,3 +100,19 @@ def test_debian_package_control_metadata(tmp_path):
     assert result['name'] == 'example-app'
     assert result['version'] == '7.4.1'
     assert result['architecture'] == 'amd64'
+
+def test_dmg_udif_volume_metadata(tmp_path):
+    import plistlib
+    import struct
+    path = tmp_path / 'sample.dmg'
+    xml = plistlib.dumps({'volume-name':'Sample Volume'})
+    trailer = bytearray(512)
+    trailer[:4] = b'koly'
+    struct.pack_into('>I', trailer, 352, 1)
+    struct.pack_into('>Q', trailer, 356, 4096)
+    struct.pack_into('>QQ', trailer, 488, 0, len(xml))
+    path.write_bytes(xml + trailer)
+    result = inspect_platform_file(path)
+    assert result['platform'] == 'macOS'
+    assert result['volume_label'] == 'Sample Volume'
+    assert result['sector_count'] == 4096
