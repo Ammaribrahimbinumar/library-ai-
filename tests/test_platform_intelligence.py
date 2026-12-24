@@ -108,9 +108,9 @@ def test_dmg_udif_volume_metadata(tmp_path):
     xml = plistlib.dumps({'volume-name':'Sample Volume'})
     trailer = bytearray(512)
     trailer[:4] = b'koly'
-    struct.pack_into('>I', trailer, 352, 1)
-    struct.pack_into('>Q', trailer, 356, 4096)
-    struct.pack_into('>QQ', trailer, 488, 0, len(xml))
+    struct.pack_into('>I', trailer, 488, 1)
+    struct.pack_into('>Q', trailer, 492, 4096)
+    struct.pack_into('>QQ', trailer, 216, 0, len(xml))
     path.write_bytes(xml + trailer)
     result = inspect_platform_file(path)
     assert result['platform'] == 'macOS'
