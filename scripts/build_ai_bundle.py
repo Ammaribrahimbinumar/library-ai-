@@ -4,7 +4,6 @@ from __future__ import annotations
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +41,8 @@ def main() -> int:
                 process.wait(timeout=10)
             except Exception:
                 process.kill()
+                process.wait(timeout=10)
+        shutil.rmtree(cache, ignore_errors=True)
 
 
 if __name__ == "__main__":
