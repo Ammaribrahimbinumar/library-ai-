@@ -68,6 +68,51 @@ jobs:
       - name: Build Debian package
         if: runner.os == 'Linux'
         run: bash packaging/linux/build_deb.sh
+      - name: Build platform-specific offline AI payload
+        run: python scripts/build_ai_bundle.py
+      - name: Build AI-included application
+        env:
+          LIBRARYAI_INCLUDE_AI_BUNDLE: "1"
+        run: pyinstaller --noconfirm --clean --distpath dist-ai --workpath build-ai packaging/LibraryAI.spec
+      - name: Smoke-test AI-included application
+        env:
+          LIBRARYAI_SMOKE_DIST_DIR: dist-ai
+        run: python scripts/smoke_frozen_app.py
+      - name: Package and split Windows AI-included edition
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist-ai/LibraryAI -DestinationPath LibraryAI-Windows-AI-Included.zip
+          python scripts/split_offline_package.py LibraryAI-Windows-AI-Included.zip
+          Remove-Item LibraryAI-Windows-AI-Included.zip
+          Copy-Item scripts/join_offline_package.py .
+          @"
+          LibraryAI Windows AI-Included Offline Edition
+          Download every .partNNN file and join_offline_package.py into the same folder.
+          Run: py join_offline_package.py
+          Extract the resulting ZIP and run LibraryAI/LibraryAI.exe.
+          The Ollama runtime and Qwen2.5-VL 3B model are bundled. First launch copies them
+          into your per-user LibraryAI data folder; no AI download is needed.
+          "@ | Set-Content AI-INCLUDED-INSTRUCTIONS.txt
+      - name: Package and split macOS AI-included edition
+        if: runner.os == 'macOS'
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist-ai/LibraryAI.app LibraryAI-macOS-AI-Included.zip
+          python scripts/split_offline_package.py LibraryAI-macOS-AI-Included.zip
+          rm LibraryAI-macOS-AI-Included.zip
+          cp scripts/join_offline_package.py .
+          printf '%s\n' 'Download every .partNNN file and join_offline_package.py into one folder.' 'Run: python3 join_offline_package.py' 'Unzip the result and move LibraryAI.app to Applications. The runtime and model are included; first launch copies them locally without downloading AI.' > AI-INCLUDED-INSTRUCTIONS.txt
+      - name: Package and split Linux AI-included edition
+        if: runner.os == 'Linux'
+        run: |
+          tar -czf LibraryAI-Linux-AI-Included.tar.gz -C dist-ai LibraryAI
+          LIBRARYAI_DIST_DIR=dist-ai bash packaging/linux/build_deb.sh
+          mv LibraryAI-Linux.deb LibraryAI-Linux-AI-Included.deb
+          python scripts/split_offline_package.py LibraryAI-Linux-AI-Included.tar.gz
+          python scripts/split_offline_package.py LibraryAI-Linux-AI-Included.deb
+          rm LibraryAI-Linux-AI-Included.tar.gz LibraryAI-Linux-AI-Included.deb
+          cp scripts/join_offline_package.py .
+          printf '%s\n' 'Download all parts for the .tar.gz or .deb archive you want, plus join_offline_package.py.' 'Join each archive in a separate folder: python3 join_offline_package.py' 'Extract the TAR.GZ or install the DEB. The runtime and model are bundled; first launch copies them locally without downloading AI.' > AI-INCLUDED-INSTRUCTIONS.txt
       - name: Upload platform packages
         uses: actions/upload-artifact@v4
         with:
