@@ -6,9 +6,9 @@ Pick your operating system and download the installer. Portable versions are als
 
 | Platform | Recommended installer | Portable version |
 |---|---|---|
-| 🪟 **Windows 10/11 (64-bit)** | [**Windows Setup (.exe)**](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [Portable ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
-| 🍎 **macOS** | [**macOS Disk Image (.dmg)**](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [Portable app ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
-| 🐧 **Debian / Ubuntu Linux** | [**Linux Package (.deb)**](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [Portable TAR.GZ](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
+| 🪟 **Windows 10/11 (64-bit)** | [Windows installer — pending first release](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [Windows portable ZIP — pending](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
+| 🍎 **macOS** | [macOS installer — pending first release](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [macOS portable ZIP — pending](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
+| 🐧 **Debian / Ubuntu Linux** | [Linux installer — pending first release](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [Linux portable archive — pending](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
 
 [**Browse all releases, versions and release notes**](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
 
