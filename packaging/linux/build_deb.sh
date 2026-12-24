@@ -10,7 +10,8 @@ trap 'rm -rf "$PKG_ROOT"' EXIT
 
 APP_DIR="$PKG_ROOT/opt/libraryai"
 mkdir -p "$APP_DIR" "$PKG_ROOT/usr/bin" "$PKG_ROOT/usr/share/applications" "$PKG_ROOT/usr/share/icons/hicolor/512x512/apps"
-cp -a "$ROOT_DIR/dist/LibraryAI/." "$APP_DIR/"
+DIST_DIR="${LIBRARYAI_DIST_DIR:-$ROOT_DIR/dist}"
+cp -a "$DIST_DIR/LibraryAI/." "$APP_DIR/"
 
 cat > "$PKG_ROOT/usr/bin/libraryai" <<'LAUNCHER'
 #!/bin/sh
