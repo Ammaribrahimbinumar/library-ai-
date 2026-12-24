@@ -91,14 +91,14 @@ def make_plan(prompt: str, history: list[dict] | None = None) -> dict:
     prompt = (prompt or "").strip()
     if not prompt:
         raise ValueError("Tell LibraryAI what you want it to organise.")
-    candidates = discover_candidates()
+    candidates = discover_candidates()[:80]
     if not candidates:
         raise RuntimeError("No accessible user folders or mounted drives were found.")
     model = default_model()
     conversation = []
-    for item in (history or [])[-10:]:
+    for item in (history or [])[-6:]:
         role = "User" if item.get("role") == "user" else "LibraryAI"
-        content = str(item.get("content") or "")[:2500]
+        content = str(item.get("content") or "")[:1000]
         if content:
             conversation.append(f"{role}: {content}")
     transcript = "\n".join(conversation)
