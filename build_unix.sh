@@ -7,4 +7,5 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip install pyinstaller
 pyinstaller --noconfirm --clean packaging/LibraryAI.spec
+python scripts/smoke_frozen_app.py
 printf '\nBuild complete. Check dist/LibraryAI for the platform-specific app bundle.\n'
