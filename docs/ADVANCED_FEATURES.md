@@ -12,11 +12,14 @@ The review queue surfaces missing/error files, unknown/other categories, PDFs wi
 ## Visual similarity
 Batch fingerprinting generates lightweight perceptual hashes for supported images. Similar-image groups compare already-indexed images. Perceptual matching can miss rotated/cropped versions and can produce false positives. Circuit interpretation still requires a locally installed vision-capable Ollama model and is deliberately user-triggered. For audio/video, metadata similarity compares duration and stream/codec signatures among files already inspected with FFprobe; it is only a candidate signal and cannot establish that two media files contain the same content.
 
-## Safe rename\nThe File Explorer rename action rejects directory paths, refuses collisions, preserves the original extension when one is not supplied, and records the rename in the same journal used by organiser moves. Use the existing operation-history Undo action to restore the original name.\n\n## Drive identity
+## Safe rename
+The File Explorer rename action rejects directory paths, refuses collisions, preserves the original extension when one is not supplied, and records the rename in the same journal used by organiser moves. Use the existing operation-history Undo action to restore the original name.
+
+## Drive identity
 Drive refresh records the OS-provided device identifier (st_dev), availability and capacity for each registered root. A changed identifier is flagged instead of silently remapping a root. These IDs are not guaranteed hardware serial numbers and can differ across operating systems, filesystems, permissions or mount configurations. Reconnect detection still depends on the registered path becoming available. If a drive letter or mount point is reassigned, verify the drive contents before scanning.
 
-## Static security review
-Static review flags executable/script/installer extensions, macro-enabled Office files and a few misleading double extensions. It is not antivirus, malware scanning, certificate validation or a safety guarantee. LibraryAI never executes files.
+## Static security review and ClamAV
+Static review flags executable/script/installer extensions, macro-enabled Office files and a few misleading double extensions. Optional ClamAV integration can run a user-triggered scan on one selected file when `clamscan` is installed and its signatures are current. It does not auto-quarantine or delete detections. Static review alone is not antivirus, malware scanning, certificate validation or a safety guarantee. LibraryAI never executes scanned files.
 
 ## Backups and audit
 - POST /api/backup/database creates a consistent SQLite backup in data/backups/.
