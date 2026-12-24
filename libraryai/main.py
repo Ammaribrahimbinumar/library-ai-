@@ -14,6 +14,7 @@ from .db import connect, initialize_database
 from .scanner import scan_root
 from .document_intelligence import analyze_pdf
 from .ocr import ocr_pdf, ocr_status
+from .image_ocr import ocr_image
 from .ollama import ollama_status, identify_document, identify_image
 from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
@@ -239,9 +240,10 @@ def list_files(q: str = "", category: str = "", root_id: int | None = None,
     if q.strip():
         clauses.append("""(f.name LIKE ? OR f.path LIKE ? OR EXISTS (
             SELECT 1 FROM document_metadata d WHERE d.file_id=f.id AND
-            (d.title LIKE ? OR d.author LIKE ? OR d.extracted_text LIKE ? OR d.ocr_text LIKE ?)))""")
+            (d.title LIKE ? OR d.author LIKE ? OR d.extracted_text LIKE ? OR d.ocr_text LIKE ?))
+            OR EXISTS (SELECT 1 FROM image_ocr io WHERE io.file_id=f.id AND io.text LIKE ?))""")
         term = "%" + q.strip().replace("%", "\\%").replace("_", "\\_") + "%"
-        params.extend([term, term, term, term, term, term])
+        params.extend([term, term, term, term, term, term, term])
     if category.strip():
         clauses.append("f.category = ?")
         params.append(category.strip())
