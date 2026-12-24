@@ -1169,7 +1169,7 @@ async function runImageOcr(id){
  if(languages===null||!languages.trim())return;
  try{
   const d=await api("/api/files/"+id+"/ocr-image?languages="+encodeURIComponent(languages.trim()),{method:"POST"});
-  alert("Image OCR complete. "+d.word_count+" words extracted in "+d.layout.length+" lines. Searchable text saved locally.\n\n"+d.text.slice(0,2500));
+  alert("Image OCR complete. "+d.word_count+" words extracted in "+d.layout.length+" lines. Searchable text saved locally.\\n\n"+d.text.slice(0,2500));
  }catch(e){alert(e.message)}
 }
 async function runAiImage(id){
