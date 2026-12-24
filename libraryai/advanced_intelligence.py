@@ -584,6 +584,24 @@ def refresh_drive_identities():
     return {"roots": results, "note": "Device IDs are OS-provided volume identifiers, not guaranteed hardware serial numbers. A changed ID is flagged; LibraryAI never silently remaps a drive."}
 
 
+def assert_registered_drive_identity(root_id: int, path: Path) -> None:
+    """Block scans when a previously identified volume has changed at its registered path."""
+    with connect() as db:
+        expected = db.execute("SELECT device_id,identity_changed FROM drive_identity WHERE root_id=?",
+                              (root_id,)).fetchone()
+    if expected is None:
+        return
+    current, filesystem, total, free = _device_identity(Path(path))
+    if expected["identity_changed"] or (expected["device_id"] and expected["device_id"] != current):
+        with connect() as db:
+            db.execute("UPDATE drive_identity SET identity_changed=1,last_verified_at=CURRENT_TIMESTAMP WHERE root_id=?",
+                       (root_id,))
+            _audit(db, "drive_identity_mismatch_blocked_scan", "root", root_id,
+                   {"expected": expected["device_id"], "actual": current})
+        raise HTTPException(status_code=409,
+            detail="The device connected at this registered path does not match the acknowledged drive identity. Refresh identities, physically verify the drive, then explicitly acknowledge it before scanning.")
+
+
 @router.post("/drives/acknowledge-identity")
 def acknowledge_drive_identity(root_id: int):
     with connect() as db:
