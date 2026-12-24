@@ -12,7 +12,7 @@ from pathlib import Path
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
-    dist_root = Path(os.environ.get("LIBRARYAI_SMOKE_DIST_DIR", str(root / "dist")))
+    dist_root = Path(os.environ.get("LIBRARYAI_SMOKE_DIST_DIR", str(root / "dist"))).resolve()
     candidates = [
         dist_root / "LibraryAI.app" / "Contents" / "MacOS" / "LibraryAI",
         dist_root / "LibraryAI" / "LibraryAI.exe",
