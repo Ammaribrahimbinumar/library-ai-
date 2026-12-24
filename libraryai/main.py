@@ -1034,8 +1034,8 @@ pre{font:12px/1.45 Consolas,"Courier New",monospace}
 <p class="muted">LibraryAI can prepare its own local AI engine and download a vision model once. After setup, analysis runs on this computer and works offline. No API key or subscription.</p>
 <div id="aiSetupMessage" class="muted">Checking AI engine and model…</div>
 <div style="height:10px;background:#e8edf3;border-radius:8px;overflow:hidden;margin:12px 0"><div id="aiSetupBar" style="height:100%;width:0;background:#356fba;transition:width .3s"></div></div>
-<div class="row" style="justify-content:space-between;align-items:center"><span id="aiSetupProgress" class="muted">One-time download; model is about 3.2 GB.</span><button id="aiSetupRetry" class="secondary">Set up / Retry AI</button></div>
-<p class="muted" style="font-size:12px;margin-top:8px">The local engine may require additional disk space. LibraryAI verifies the runtime download and stores the model in its private application-data folder.</p>
+<div class="row" style="justify-content:space-between;align-items:center"><span id="aiSetupProgress" class="muted">One-time download: AI engine + 3.2 GB model. Keep about 6 GB free.</span><button id="aiSetupRetry" class="secondary">Set up / Retry AI</button></div>
+<p class="muted" style="font-size:12px;margin-top:8px">The one-time setup needs several GB of free disk space (the runtime plus the 3.2 GB model). LibraryAI verifies the runtime download before installing it.</p>
 </section>
 <section class="panel" style="margin-top:16px">
 <div class="row" style="justify-content:space-between"><h3><span class="heading-icon">📁</span> File Explorer</h3><span class="muted" id="fileCount">Search your indexed catalogue</span></div>
