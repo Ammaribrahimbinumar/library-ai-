@@ -26,7 +26,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Run static executable/script risk triage without executing files, with optional user-triggered local ClamAV scanning (no auto-quarantine or deletion).
 - Export the catalogue, create consistent local SQLite backups, schedule integrity-checked backups to a different registered volume, and restore local/off-drive backups with a pre-restore safety copy.
 - Use a first-run setup status endpoint and native desktop builds: Windows `LibraryAI.exe`, macOS `LibraryAI.app`, and Linux `LibraryAI` executable.
-- Build and package all three desktop platforms in GitHub Actions, with downloadable ZIP/TAR.GZ release assets when a version tag is pushed.
+- Build and package all three desktop platforms in GitHub Actions, with portable ZIP/TAR.GZ assets plus Windows installer, macOS DMG and Linux DEB packages on tagged releases.
 
 ## Cross-platform software and OS identification
 
@@ -79,7 +79,7 @@ LibraryAI can be built as a native desktop executable bundle:
 
 Use `build_windows.bat` on Windows, `sh build_macos.sh` on macOS, or `sh build_linux.sh` on Linux. Prebuilt CI artifacts are available from GitHub Actions. Tag a release with a version such as `v0.2.0` to generate downloadable platform packages attached to a GitHub Release. See [Native desktop build instructions](docs/PLATFORM_BUILDS.md).
 
-These are portable, unsigned builds. Windows MSI installers, macOS signing/notarisation, Linux AppImage/DEB/RPM packages and architecture-specific release variants are future packaging work.
+Tagged releases also produce an unsigned Windows setup installer, macOS DMG, and Linux DEB package. Windows code signing, macOS Developer ID signing/notarisation, Linux AppImage/RPM packages and additional CPU architecture variants remain future work. See [installer details](docs/INSTALLERS.md).
 
 ## Safety principles
 
@@ -205,7 +205,7 @@ See [advanced feature documentation](docs/ADVANCED_FEATURES.md) and [first-run s
 
 ### Windows launch and build
 
-Double-click `start_libraryai.bat` to create/use the local virtual environment, install requirements and launch LibraryAI. To create an initial PyInstaller onedir build, run `build_windows.bat`. This is not a signed installer and still needs Windows smoke testing. Run `sh build_unix.sh` on macOS/Linux for a platform-specific PyInstaller build; native installers and code signing are still outstanding.
+Double-click `start_libraryai.bat` to create/use the local virtual environment, install requirements and launch LibraryAI. To create a PyInstaller onedir build, run `build_windows.bat`. Tagged GitHub releases additionally produce a Windows setup installer, macOS DMG and Linux DEB package. See [native build instructions](docs/PLATFORM_BUILDS.md) and [installer details](docs/INSTALLERS.md).
 
 
 ## Latest development additions
@@ -216,6 +216,6 @@ Double-click `start_libraryai.bat` to create/use the local virtual environment, 
 - Windows drive identity uses the volume serial number where Windows exposes it; macOS/Linux use OS device identifiers.
 - Scheduled off-device database backups can target a registered external drive, check integrity, and retain a configurable number of copies. Local and external restore flows validate the database and create a pre-restore safety copy.
 - Optional local ClamAV scanning can be launched for an individual file. LibraryAI never auto-quarantines or deletes detections.
-- A macOS/Linux PyInstaller build script is provided. Native installers, code signing and target-platform validation remain outstanding.
+- A macOS/Linux PyInstaller build script is provided. Windows setup, macOS DMG and Linux DEB packaging are configured in the release workflow; code signing and full target-platform validation remain outstanding.
 
 - Duplicate groups can be marked reviewed with a selected keep-copy; semantic circuit similarity is available when local AI image descriptions have been saved.
