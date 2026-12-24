@@ -190,3 +190,24 @@ def test_organiser_can_apply_previewed_suggested_filename_and_undo(tmp_path, mon
         history = client.get('/api/organise/history', params={'root_id':root['id']}).json()
         undone = client.post(f'/api/organise/undo/{history[0]["id"]}')
         assert undone.status_code == 200 and source.is_file()
+
+def test_changed_drive_identity_requires_explicit_acknowledgement(tmp_path, monkeypatch):
+    import libraryai.advanced_intelligence as advanced
+    monkeypatch.setenv('LIBRARYAI_DATA_DIR', str(tmp_path / 'drive-identity-data'))
+    library = tmp_path / 'registered-drive'
+    library.mkdir()
+    with TestClient(app) as client:
+        collection = client.post('/api/collections', json={'name':'Drive identity'}).json()
+        root = client.post('/api/roots', json={'collection_id':collection['id'],'path':str(library),'label':'External SSD'}).json()
+        monkeypatch.setattr(advanced, '_device_identity', lambda path: ('device-A','NTFS',1000,500))
+        assert client.post('/api/drives/refresh-identities').status_code == 200
+        monkeypatch.setattr(advanced, '_device_identity', lambda path: ('device-B','NTFS',1000,500))
+        refreshed = client.post('/api/drives/refresh-identities').json()
+        assert refreshed['roots'][0]['identity_changed'] is True
+        identities = client.get('/api/drives/identities').json()
+        assert identities[0]['identity_changed'] == 1
+        acknowledged = client.post('/api/drives/acknowledge-identity', params={'root_id':root['id']})
+        assert acknowledged.status_code == 200
+        identities = client.get('/api/drives/identities').json()
+        assert identities[0]['identity_changed'] == 0
+        assert identities[0]['device_id'] == 'device-B'
