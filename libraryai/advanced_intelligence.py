@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import plistlib
 import re
 import shutil
 import sqlite3
@@ -459,6 +460,7 @@ def review_queue(limit: int = 500):
 
 
 def _device_identity(path: Path) -> tuple[str, str, int | None, int | None]:
+    """Best-effort persistent volume identity; never silently remaps a registered root."""
     stat = path.stat()
     device = str(getattr(stat, "st_dev", "unknown"))
     filesystem = "unknown"
@@ -486,9 +488,65 @@ def _device_identity(path: Path) -> tuple[str, str, int | None, int | None]:
         except Exception:
             pass
     elif sys.platform == "darwin":
-        filesystem = "macOS volume (st_dev)"
+        filesystem = "macOS volume (st_dev fallback)"
+        executable = shutil.which("diskutil")
+        if executable:
+            try:
+                completed = subprocess.run([executable, "info", "-plist", str(path)],
+                    capture_output=True, timeout=10, check=False, shell=False)
+                if completed.returncode == 0 and len(completed.stdout) <= 1024 * 1024:
+                    info = plistlib.loads(completed.stdout)
+                    volume_uuid = str(info.get("VolumeUUID") or "").strip()
+                    media_uuid = str(info.get("MediaUUID") or "").strip()
+                    identifier = str(info.get("DeviceIdentifier") or "").strip()
+                    if volume_uuid:
+                        device = "mac-volume-uuid:" + volume_uuid
+                    elif identifier:
+                        device = "mac-device:" + identifier
+                    if media_uuid:
+                        device += "|media-uuid:" + media_uuid
+                    filesystem = str(info.get("FilesystemType") or info.get("FilesystemName") or filesystem)
+            except (OSError, subprocess.TimeoutExpired, plistlib.InvalidFileException, ValueError):
+                pass
     else:
-        filesystem = "POSIX volume (st_dev)"
+        filesystem = "Linux volume (st_dev fallback)"
+        findmnt = shutil.which("findmnt")
+        if findmnt:
+            try:
+                completed = subprocess.run([findmnt, "--json", "--target", str(path),
+                    "--output", "SOURCE,TARGET,FSTYPE,UUID,PARTUUID"],
+                    capture_output=True, text=True, timeout=10, check=False, shell=False)
+                if completed.returncode == 0 and len(completed.stdout) <= 1024 * 1024:
+                    records = json.loads(completed.stdout).get("filesystems", [])
+                    if records:
+                        item = records[0]
+                        volume_uuid = str(item.get("uuid") or item.get("partuuid") or "").strip()
+                        source = str(item.get("source") or "").strip()
+                        if volume_uuid:
+                            device = "linux-volume-uuid:" + volume_uuid
+                        elif source:
+                            device = "linux-source:" + source
+                        filesystem = str(item.get("fstype") or filesystem)
+                        lsblk = shutil.which("lsblk")
+                        if lsblk and source.startswith("/dev/"):
+                            block = subprocess.run([lsblk, "--json", "--output", "PATH,TYPE,SERIAL,MODEL"],
+                                capture_output=True, text=True, timeout=10, check=False, shell=False)
+                            if block.returncode == 0 and len(block.stdout) <= 4 * 1024 * 1024:
+                                nodes = json.loads(block.stdout).get("blockdevices", [])
+                                def find_serial(entries, inherited=""):
+                                    for entry in entries:
+                                        serial = str(entry.get("serial") or inherited).strip()
+                                        if str(entry.get("path") or "") == source:
+                                            return serial
+                                        found = find_serial(entry.get("children") or [], serial)
+                                        if found:
+                                            return found
+                                    return ""
+                                serial = find_serial(nodes)
+                                if serial:
+                                    device += "|disk-serial:" + serial
+            except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+                pass
     return device, filesystem, total, free
 
 
