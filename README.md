@@ -65,7 +65,7 @@ python run_libraryai.py
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-uvicorn libraryai.main:app --reload
+python run_libraryai.py
 ```
 
 ## Safety principles
@@ -81,7 +81,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-uvicorn libraryai.main:app --reload
+python run_libraryai.py
 ```
 
 LibraryAI opens http://127.0.0.1:8000 automatically. The server binds to localhost only. Local data is stored in `data/libraryai.db`.
