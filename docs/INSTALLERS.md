@@ -1,6 +1,6 @@
 # LibraryAI release downloads and installers
 
-The latest published release is **v0.1.2**. The README contains direct links using GitHub's `releases/latest/download` route.
+The latest published release is **v0.1.3**. The README contains direct links using GitHub's `releases/latest/download` route.
 
 | OS | Installer | Portable package |
 |---|---|---|
