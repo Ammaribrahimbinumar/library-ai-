@@ -184,7 +184,8 @@ def test_organiser_can_apply_previewed_suggested_filename_and_undo(tmp_path, mon
         applied = client.post('/api/organise/apply', json={'root_id':root['id'],'file_ids':[],'rename_suggested':True})
         assert applied.status_code == 200
         assert not source.exists()
-        destination = library / item['destination'].split(str(library)+str(__import__('os').sep),1)[-1]
+        from pathlib import Path
+        destination = Path(item['destination'])
         assert destination.is_file()
         history = client.get('/api/organise/history', params={'root_id':root['id']}).json()
         undone = client.post(f'/api/organise/undo/{history[0]["id"]}')
