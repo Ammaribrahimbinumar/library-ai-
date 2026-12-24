@@ -1135,7 +1135,7 @@ input:focus,select:focus,textarea:focus{outline:1px solid #5b9dd9;outline-offset
 <form id="collectionForm"><label>NEW COLLECTION NAME</label><input id="collectionName" placeholder="e.g. Personal Library" required maxlength="80">
 <label>DESCRIPTION (OPTIONAL)</label><input id="collectionDesc" placeholder="Books, notes and study material"><button type="submit">Create collection</button></form></div>
 <div class="panel"><h3><span class="heading-icon">💽</span> Register a folder or drive</h3><p class="muted">Registration does not scan or change files.</p>
-<form id="rootForm"><label>COLLECTION</label><select id="collectionSelect" required></select><label>FOLDER PATH</label><input id="rootPath" placeholder="e.g. E:\\Books" required>
+<form id="rootForm"><div class="row" style="justify-content:space-between;align-items:center"><label for="collectionSelect">COLLECTION</label><button type="button" class="secondary" id="refreshCollections" style="padding:5px 9px">Refresh collections</button></div><select id="collectionSelect" required><option value="">Loading collections…</option></select><label>FOLDER PATH</label><input id="rootPath" placeholder="e.g. E:\\Books" required>
 <label>LABEL (OPTIONAL)</label><input id="rootLabel" placeholder="Uncle's external SSD"><button type="submit">Register folder</button></form><div id="rootList" class="muted"></div></div>
 </section>
 <section class="panel" id="aiSetupPanel" style="margin-top:16px;border-color:#c8d8ee">
@@ -1218,10 +1218,10 @@ async function applyAssistantPlan(){
 }
 document.getElementById("assistantAsk").onclick=askLibraryAssistant;
 document.getElementById("assistantPrompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();askLibraryAssistant()}});
-async function load(){const values=await Promise.all([api("/api/stats"),api("/api/collections"),api("/api/roots")]);const s=values[0],c=values[1],r=values[2];
+async function load(preferredCollectionId=null){const current=document.getElementById("collectionSelect")?.value||"";const values=await Promise.all([api("/api/stats"),api("/api/collections",{cache:"no-store"}),api("/api/roots")]);const s=values[0],c=values[1],r=values[2];
 document.getElementById("files").textContent=fmt(s.files);document.getElementById("rootsCount").textContent=fmt(s.roots);document.getElementById("dups").textContent=fmt(s.duplicate_groups);document.getElementById("size").textContent=bytes(s.bytes);
 document.getElementById("collections").innerHTML=c.length?c.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+fmt(x.files_count)+' files · '+fmt(x.roots_count)+' folders</div></div>').join(""):'<div class="empty">Create a collection to get started.</div>';
-document.getElementById("collectionSelect").innerHTML=c.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
+const collectionSelect=document.getElementById("collectionSelect");collectionSelect.innerHTML=c.length?'<option value="">Choose a collection…</option>'+c.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join(""):'<option value="">No collections yet — create one first</option>';collectionSelect.disabled=!c.length;const wanted=preferredCollectionId!=null?String(preferredCollectionId):current;if(wanted&&c.some(x=>String(x.id)===wanted))collectionSelect.value=wanted;
 document.getElementById("rootList").innerHTML=r.length?r.map(x=>'<div class="item">'+esc(x.label||x.path)+' <span class="muted">· '+esc(x.collection_name)+' · '+fmt(x.files_count)+' files</span><div style="margin-top:7px"><button class="secondary" onclick="scanRoot('+x.id+')">Scan folder</button></div></div>').join(""):'No folders registered yet.';
 const rootOpts=r.map(x=>'<option value="'+x.id+'">'+esc(x.label||x.path)+'</option>').join("");
 document.getElementById("directoryRoot").innerHTML=rootOpts;
@@ -1254,7 +1254,8 @@ async function scanRoot(id){
  }catch(e){alert(e.message)}
 }
 async function controlScan(id,action){try{await api("/api/scans/"+id+"/"+action,{method:"POST"});}catch(e){alert(e.message)}}
-document.getElementById("collectionForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/collections",{method:"POST",body:JSON.stringify({name:document.getElementById("collectionName").value,description:document.getElementById("collectionDesc").value})});e.target.reset();await load()}catch(x){alert(x.message)}};
+document.getElementById("collectionForm").onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector("button[type=submit]");button.disabled=true;try{const created=await api("/api/collections",{method:"POST",body:JSON.stringify({name:document.getElementById("collectionName").value,description:document.getElementById("collectionDesc").value})});e.target.reset();await load(created.id);document.getElementById("collectionSelect").value=String(created.id);document.getElementById("collectionSelect").focus()}catch(x){alert(x.message)}finally{button.disabled=false}};
+document.getElementById("refreshCollections").onclick=async()=>{try{await load();const select=document.getElementById("collectionSelect");if(select.options.length>1)select.focus();else alert("No collections found. Create a collection first.")}catch(e){alert("Could not refresh collections: "+e.message)}};
 document.getElementById("rootForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/roots",{method:"POST",body:JSON.stringify({collection_id:Number(document.getElementById("collectionSelect").value),path:document.getElementById("rootPath").value,label:document.getElementById("rootLabel").value})});document.getElementById("rootPath").value="";document.getElementById("rootLabel").value="";await load()}catch(x){alert(x.message)}};
 async function loadDuplicates(){
  const d=await api("/api/duplicates");
