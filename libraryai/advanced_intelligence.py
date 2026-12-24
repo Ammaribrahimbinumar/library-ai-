@@ -605,7 +605,7 @@ def export_catalog():
         output = {}
         for table in ("collections", "roots", "files", "document_metadata", "ai_identifications",
                       "platform_metadata", "archive_metadata", "image_metadata", "media_metadata",
-                      "organisation_operations", "scan_jobs", "document_fingerprints", "drive_identity", "image_hash_variants", "backup_settings"):
+                      "organisation_operations", "scan_jobs", "document_fingerprints", "drive_identity", "image_hash_variants", "backup_settings", "duplicate_reviews"):
             output[table] = [dict(row) for row in db.execute(f"SELECT * FROM {table}").fetchall()]
         output["exported_at"] = datetime.now(timezone.utc).isoformat()
         _audit(db, "catalog_exported", "catalog", "all", {"tables": len(output)-1})
