@@ -18,7 +18,8 @@
 - [x] Quick book identification and local Ollama document/image suggestions
 - [x] Normalized document fingerprints and near-duplicate book/document review
 - [x] Unsorted/review queue for uncertain catalogue items
-- [ ] More robust crop/rotation-invariant visual matching and OCR layout understanding
+- [x] Rotation- and centre-crop-aware perceptual image matching
+- [ ] OCR layout understanding and semantic circuit-component recognition
 
 ## Milestone 3 — Storage and safe organisation
 - [x] Storage analytics by root, category and extension
@@ -27,8 +28,10 @@
 - [x] Directory manager and folder structure templates
 - [x] JSON catalogue export and consistent SQLite database backups
 - [x] Audit log for advanced maintenance events
-- [ ] Scheduled off-device backup and guided restore workflow
+- [x] Scheduled integrity-checked off-device backups with retention
+- [x] Validated local/external restore with pre-restore safety copy
 - [ ] Batch duplicate review actions (never automatic deletion)
+- [ ] Semantic duplicate review for circuit diagrams and OCR layout variants
 
 ## Milestone 4 — Media, archives and software
 - [x] Audio/video metadata via optional FFprobe
@@ -37,16 +40,18 @@
 - [x] Debian package metadata and PE/ELF/Mach-O architecture inspection; optional PE/RPM readers
 - [x] ISO 9660 volume-label inspection and basic OS-family hints
 - [x] Static executable/script/installer risk triage (not antivirus)
-- [ ] Deeper MSI/MSIX, macOS PKG/DMG, RPM, Flatpak/Snap and UDF metadata extraction
-- [ ] Optional integration with a reputable local antivirus scanner
+- [x] MSIX/APPX manifest and Java archive manifest extraction
+- [ ] Deeper MSI, macOS PKG/DMG, RPM, Flatpak/Snap, APK binary XML and UDF metadata extraction
+- [x] Optional user-triggered local ClamAV scanning (no auto-quarantine or deletion)
 
 ## Milestone 5 — Drive and desktop experience
-- [x] Best-effort OS device ID, drive capacity and changed-identity warning
+- [x] Windows volume serial identity where available; OS device ID on macOS/Linux, drive capacity and changed-identity warning
 - [x] Drive availability/reconnect checks at registered paths
 - [x] First-run setup status endpoint and setup documentation
 - [x] Windows launcher script and initial PyInstaller build recipe
-- [ ] Hardware-serial-level drive identity and safe remapping wizard
-- [ ] Signed Windows installer and native macOS/Linux packages
+- [x] macOS/Linux PyInstaller build script
+- [ ] macOS/Linux hardware-serial-level drive identity and safe remapping wizard
+- [ ] Signed Windows installer and native macOS/Linux installers/packages
 - [ ] Full cross-platform smoke tests and automated regression suite
 
 ## Safety constraints (permanent)
