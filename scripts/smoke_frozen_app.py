@@ -44,8 +44,14 @@ def main() -> int:
                 except Exception as exc:
                     last_error = str(exc)
                 time.sleep(0.5)
-            output = process.stdout.read() if process.stdout else ""
-            raise SystemExit(f"Packaged app did not become healthy: {last_error}\n{output[-8000:]}")
+            if process.poll() is None:
+                process.terminate()
+            try:
+                output, _ = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                output, _ = process.communicate(timeout=5)
+            raise SystemExit(f"Packaged app did not become healthy: {last_error}\\n{(output or '')[-8000:]}")
         finally:
             if process.poll() is None:
                 process.terminate()
