@@ -27,7 +27,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Create directories safely inside registered roots, and delete empty directories only.
 - Preview and build complete or custom folder structures for books, study resources, electronics, software, media and operating-system images.
 - Preview and apply a conservative category-based file organisation plan, with a local operation journal and per-file undo.
-- Keep separate collections for personal and family libraries.
+- Keep separate collections for personal and family libraries; a conversational local-AI setup assistant discovers candidate folders/drives, asks clarifying questions, proposes collection names and registers the selected folders in one step.
 - Read scanned PDFs and extract diagram labels from images with local Tesseract OCR (English, Urdu and Arabic), preserving word boxes and line layout for searching.
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
 - List ZIP, TAR, RAR and 7z archive contents without extracting files.
@@ -43,6 +43,10 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Export the catalogue, create consistent local SQLite backups, schedule integrity-checked backups to a different registered volume, and restore local/off-drive backups with a pre-restore safety copy.
 - Use a first-run setup status endpoint and native desktop builds: Windows `LibraryAI.exe`, macOS `LibraryAI.app`, and Linux `LibraryAI` executable.
 - Build and package all three desktop platforms in GitHub Actions, with portable ZIP/TAR.GZ assets plus Windows installer, macOS DMG and Linux DEB packages on tagged releases.
+
+## Prompt-driven library setup
+
+Describe your drives and libraries in the **Set up your library with AI** panel. The local model discovers likely user folders and mounted data drives, asks questions when ownership or folder selection is ambiguous, and proposes collection names and folder choices. Review the selections and apply them to register folders and start read-only scans. Manual registration remains available. The assistant does not recursively inspect drives to build its suggestions and cannot access folders that your operating system denies.
 
 ## Cross-platform software and OS identification
 
