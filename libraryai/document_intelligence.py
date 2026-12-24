@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-import fitz
+import pymupdf as fitz
 
 
 def analyze_pdf(path: Path, *, max_pages: int = 5, max_chars: int = 12000) -> dict:
