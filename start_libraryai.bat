@@ -25,5 +25,5 @@ if errorlevel 1 (
 echo.
 echo Starting LibraryAI at http://127.0.0.1:8000
 echo Keep this window open while using the application.
-".venv\Scripts\python.exe" -m uvicorn libraryai.main:app --host 127.0.0.1 --port 8000
+".venv\Scripts\python.exe" run_libraryai.py
 endlocal
