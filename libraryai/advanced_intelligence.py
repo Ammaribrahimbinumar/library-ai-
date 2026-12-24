@@ -699,7 +699,7 @@ def configure_backup_schedule(root_id: int, relative_path: str = "LibraryAI-Back
         target.mkdir(parents=True, exist_ok=True)
         try:
             if data_directory().stat().st_dev == target.stat().st_dev:
-                raise HTTPException(status_code=400, detail="Choose a different physical drive from the live database")
+                raise HTTPException(status_code=400, detail="Choose a different volume from the live database")
         except OSError as exc:
             raise HTTPException(status_code=400, detail=f"Cannot verify backup drive: {exc}")
         db.execute("""INSERT INTO backup_settings(id,enabled,root_id,relative_path,interval_hours,retention,last_error,updated_at)
