@@ -1420,6 +1420,7 @@ async function refreshAiSetup(){
  try{
   const s=await api("/api/ai/setup");
   const badge=document.getElementById("aiSetupBadge"),msg=document.getElementById("aiSetupMessage"),bar=document.getElementById("aiSetupBar"),progress=document.getElementById("aiSetupProgress"),btn=document.getElementById("aiSetupRetry");
+  const assistantStatus=document.getElementById("assistantStatus");if(assistantStatus)assistantStatus.textContent=(s.model_ready||s.status==="ready")?"Local AI ready":("AI "+(s.status||"setting up").replaceAll("_"," "));
   if(s.model_ready||s.status==="ready"){
    badge.textContent="AI ready";msg.textContent=s.message||"Local AI is ready. Your prompts and files stay on this computer.";bar.style.width="100%";progress.textContent="Model installed: "+(s.recommended_model||"Qwen vision model");btn.textContent="Check AI status";btn.disabled=false;
   }else{
