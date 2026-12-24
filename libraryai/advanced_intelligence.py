@@ -611,8 +611,11 @@ def remap_registered_root(root_id: int, new_path: str, confirm: bool = False):
         other = db.execute("SELECT id FROM roots WHERE path=? AND id<>?", (new_path, root_id)).fetchone()
         files = db.execute("SELECT id,path,scan_status FROM files WHERE root_id=?", (root_id,)).fetchall()
         operations = db.execute("SELECT id,source_path,destination_path FROM organisation_operations WHERE root_id=?", (root_id,)).fetchall()
+        active = db.execute("SELECT id FROM scan_jobs WHERE root_id=? AND status IN ('queued','running','paused') LIMIT 1", (root_id,)).fetchone()
     if root is None:
         raise HTTPException(status_code=404, detail="Registered root not found")
+    if active:
+        raise HTTPException(status_code=409, detail="Finish or cancel active scans before remapping this root")
     target_root = Path(new_path).expanduser().resolve()
     if not target_root.is_dir():
         raise HTTPException(status_code=400, detail="The new drive/folder must already exist")
@@ -621,6 +624,8 @@ def remap_registered_root(root_id: int, new_path: str, confirm: bool = False):
     old_root = Path(root["path"]).expanduser().resolve()
     if target_root == old_root:
         raise HTTPException(status_code=400, detail="The new path is identical to the current registered path")
+    if target_root.is_relative_to(old_root) or old_root.is_relative_to(target_root):
+        raise HTTPException(status_code=400, detail="Old and new root paths must not overlap")
     file_updates = []
     for item in files:
         old_file = Path(item["path"]).resolve(strict=False)
@@ -631,7 +636,8 @@ def remap_registered_root(root_id: int, new_path: str, confirm: bool = False):
         new_file = (target_root / relative).resolve(strict=False)
         if not new_file.is_relative_to(target_root):
             raise HTTPException(status_code=400, detail="A remapped path would escape the new root")
-        file_updates.append((str(new_file), "indexed" if new_file.is_file() else "missing", item["id"]))
+        next_status = ("error" if item["scan_status"] == "error" else "indexed") if new_file.is_file() else "missing"
+        file_updates.append((str(new_file), next_status, item["id"]))
     operation_updates = []
     for item in operations:
         mapped = []
