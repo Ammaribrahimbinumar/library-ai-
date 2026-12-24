@@ -7,7 +7,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Catalogue books, PDFs, Urdu/Arabic documents, media, electronics projects, software, games, archives and OS images across multiple drives.
 - Search indexed filenames, paths, extracted PDF text and saved OCR text.
 - Detect exact duplicates using SHA-256 without deleting anything.
-- Review duplicate groups with every copy's full location and a suggested copy to keep; recommendations are heuristic and never delete files.
+- Review duplicate groups with every copy's full location, a suggested copy to keep and saved review decisions; recommendations are heuristic and never delete files.
 - Create directories safely inside registered roots, and delete empty directories only.
 - Preview and build complete or custom folder structures for books, study resources, electronics, software, media and operating-system images.
 - Preview and apply a conservative category-based file organisation plan, with a local operation journal and per-file undo.
@@ -20,7 +20,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
 - Provide storage analytics by drive/category/extension, largest-file reports, a review queue and an audit log.
 - Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.
-- Batch-index rotation- and centre-crop-aware image fingerprints and find visually similar image groups across registered roots.
+- Batch-index rotation- and centre-crop-aware image fingerprints, find visually similar image groups, and compare saved AI circuit descriptions for semantic circuit matches.
 - Compare inspected audio/video duration and stream metadata to surface possible media duplicates for review.
 - Record Windows volume serial numbers where available (or OS device IDs on macOS/Linux), track capacity, flag changed identities, and detect reconnects without silently remapping drives.
 - Run static executable/script risk triage without executing files, with optional user-triggered local ClamAV scanning (no auto-quarantine or deletion).
@@ -200,3 +200,5 @@ Double-click `start_libraryai.bat` to create/use the local virtual environment, 
 - Scheduled off-device database backups can target a registered external drive, check integrity, and retain a configurable number of copies. Local and external restore flows validate the database and create a pre-restore safety copy.
 - Optional local ClamAV scanning can be launched for an individual file. LibraryAI never auto-quarantines or deletes detections.
 - A macOS/Linux PyInstaller build script is provided. Native installers, code signing and target-platform validation remain outstanding.
+
+- Duplicate groups can be marked reviewed with a selected keep-copy; semantic circuit similarity is available when local AI image descriptions have been saved.
