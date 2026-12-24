@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 VERSION="${LIBRARYAI_VERSION:-0.1.0}"
+VERSION="${VERSION#v}"
 ARCH="$(dpkg --print-architecture)"
 PKG_ROOT="$(mktemp -d)"
 trap 'rm -rf "$PKG_ROOT"' EXIT
