@@ -77,7 +77,7 @@ LibraryAI can be built as a native desktop executable bundle:
 - **macOS:** `dist/LibraryAI.app` (native application bundle).
 - **Linux:** `dist/LibraryAI/LibraryAI` (keep the complete folder).
 
-Use `build_windows.bat` on Windows or `sh build_unix.sh` on macOS/Linux. Prebuilt CI artifacts are available from GitHub Actions. Tag a release with a version such as `v0.2.0` to generate downloadable platform packages attached to a GitHub Release. See [Native desktop build instructions](docs/PLATFORM_BUILDS.md).
+Use `build_windows.bat` on Windows, `sh build_macos.sh` on macOS, or `sh build_linux.sh` on Linux. Prebuilt CI artifacts are available from GitHub Actions. Tag a release with a version such as `v0.2.0` to generate downloadable platform packages attached to a GitHub Release. See [Native desktop build instructions](docs/PLATFORM_BUILDS.md).
 
 These are portable, unsigned builds. Windows MSI installers, macOS signing/notarisation, Linux AppImage/DEB/RPM packages and architecture-specific release variants are future packaging work.
 
