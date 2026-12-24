@@ -6,7 +6,8 @@
 - [x] SQLite schema for collections, roots, files and scan jobs
 - [x] Read-only inventory scanner and SHA-256 exact duplicate groups
 - [x] Background scan controls, missing-file marking and drive availability checks
-- [ ] Automated tests and Windows smoke test
+- [x] Automated regression tests across Windows, macOS and Linux (Python 3.11, 3.12 and 3.13)
+- [x] Portable PyInstaller builds and startup/API health smoke tests on all three operating systems
 
 ## Milestone 2 — Search, document and visual intelligence
 - [x] Search and filters, including extracted PDF/OCR text
@@ -53,11 +54,12 @@
 - [x] Windows volume serial, macOS volume/media UUID and Linux volume UUID/disk serial where available; OS device-ID fallback, drive capacity and changed-identity warning
 - [x] Drive availability/reconnect checks at registered paths
 - [x] First-run setup status endpoint and setup documentation
-- [x] Windows launcher script and initial PyInstaller build recipe
-- [x] macOS/Linux PyInstaller build script
-- [ ] macOS/Linux hardware-serial-level drive identity and safe remapping wizard
+- [x] Windows launcher and portable PyInstaller build recipe
+- [x] macOS/Linux portable PyInstaller build script
+- [x] Best-effort persistent volume identity on Windows, macOS and Linux
+- [ ] Explicit drive identity acknowledgement/remapping wizard
 - [ ] Signed Windows installer and native macOS/Linux installers/packages
-- [x] Cross-platform automated test matrix for Windows/macOS/Linux and Python 3.11/3.12
+- [x] Cross-platform automated test matrix for Windows/macOS/Linux and Python 3.11, 3.12 and 3.13
 - [ ] Full manual smoke tests with actual user drives, OCR language packs, Ollama and native optional tools
 
 ## Safety constraints (permanent)
