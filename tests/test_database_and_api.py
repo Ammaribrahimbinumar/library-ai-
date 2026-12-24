@@ -156,3 +156,36 @@ def test_image_ocr_api_saves_layout_and_makes_labels_searchable(tmp_path, monkey
         assert fetched.json()['layout'][0]['text'] == 'R1 10k resistor'
         found = client.get('/api/files', params={'q':'10k resistor'}).json()
         assert found['total'] == 1
+
+def test_organiser_can_apply_previewed_suggested_filename_and_undo(tmp_path, monkeypatch):
+    import pymupdf
+    from libraryai.db import connect
+    from libraryai.scanner import scan_root
+    monkeypatch.setenv('LIBRARYAI_DATA_DIR', str(tmp_path / 'rename-organiser-data'))
+    library = tmp_path / 'rename-organiser-library'
+    library.mkdir()
+    source = library / 'unknown-book.pdf'
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72,72),'Basic electronics study guide')
+    doc.save(source)
+    doc.close()
+    with TestClient(app) as client:
+        collection = client.post('/api/collections', json={'name':'Rename organiser'}).json()
+        root = client.post('/api/roots', json={'collection_id':collection['id'],'path':str(library),'label':'rename organiser'}).json()
+        scan_root(root['id'])
+        with connect() as db:
+            file_row = db.execute('SELECT id FROM files WHERE path=?',(str(source),)).fetchone()
+            db.execute('INSERT INTO document_metadata(file_id,title,author,language_hint,extracted_text) VALUES (?,?,?,?,?)',(file_row['id'],'Basic Electronics','Ammar Ibrahim','English','basic electronics'))
+        preview = client.post('/api/organise/preview', json={'root_id':root['id'],'file_ids':[],'rename_suggested':True}).json()
+        item = next(x for x in preview['items'] if x['file_id']==file_row['id'])
+        assert item['rename_will_apply'] is True
+        assert item['destination'].endswith('Basic Electronics - Ammar Ibrahim.pdf')
+        applied = client.post('/api/organise/apply', json={'root_id':root['id'],'file_ids':[],'rename_suggested':True})
+        assert applied.status_code == 200
+        assert not source.exists()
+        destination = library / item['destination'].split(str(library)+str(__import__('os').sep),1)[-1]
+        assert destination.is_file()
+        history = client.get('/api/organise/history', params={'root_id':root['id']}).json()
+        undone = client.post(f'/api/organise/undo/{history[0]["id"]}')
+        assert undone.status_code == 200 and source.is_file()
