@@ -127,6 +127,62 @@ def destination_for(
     return folder
 
 
+def classification_details(
+    name: str, category: str, title: str = "", author: str = "", *,
+    subject: str = "", keywords: str = "", language_hint: str = "unknown",
+    content: str = "", ai_suggestion: dict | None = None,
+) -> dict:
+    """Explain a conservative topic decision and expose confidence for review."""
+    suggestion = ai_suggestion or {}
+    fields = [name, title, author, subject, keywords, content[:12000],
+              str(suggestion.get("title") or ""), str(suggestion.get("subject") or suggestion.get("topic") or ""),
+              str(suggestion.get("category") or "")]
+    evidence = " ".join(fields).casefold()
+    groups = {
+        "Islamic": ISLAMIC_TERMS,
+        "Electronics": ELECTRONICS_TERMS,
+        "Study Resources": STUDY_TERMS,
+        "Quran Recitations": ("quran recitation", "tilawat", "تلاوت", "قرأت"),
+        "Lectures": ("lecture", "dars", "bayan", "درس", "بیان"),
+        "Documentaries": ("documentary", "documentaries"),
+        "Movies": ("movie", "film", "cinema"),
+    }
+    scores = {}
+    for label, terms in groups.items():
+        hits = [term for term in terms if term.casefold() in evidence]
+        if hits:
+            # Independent signals matter more than repeated mentions in one field.
+            scores[label] = min(0.98, 0.48 + 0.12 * min(len(hits), 3))
+    folder = destination_for(name, category, title, author, subject=subject,
+        keywords=keywords, language_hint=language_hint, content=content,
+        ai_suggestion=suggestion)
+    ai_conf = suggestion.get("confidence")
+    try:
+        ai_conf = max(0.0, min(1.0, float(ai_conf))) if ai_conf is not None else None
+    except (TypeError, ValueError):
+        ai_conf = None
+    chosen = next((label for label in groups if label.casefold() in folder.casefold()), "")
+    if chosen and chosen in scores:
+        confidence = scores[chosen]
+        reason = "Matched topic terms: " + ", ".join(term for term in groups[chosen] if term.casefold() in evidence)[:240]
+    elif category in {"software_games", "operating_system_images", "audio", "video", "archives", "code_projects"}:
+        confidence, reason = 0.78, "Destination follows the indexed file category and/or platform extension."
+    elif category == "books_documents":
+        language = detect_language(language_hint, content, title or name)
+        if language in {"Urdu", "Arabic", "English"} and language_hint not in {"unknown", ""}:
+            confidence, reason = 0.72, "Language folder is based on extracted document language metadata."
+        else:
+            confidence, reason = 0.52, "General document routing; no strong subject match was found."
+    else:
+        confidence, reason = 0.35, "Insufficient subject evidence; manual review is recommended."
+    if ai_conf is not None:
+        confidence = min(0.99, confidence * 0.7 + ai_conf * 0.3)
+        reason += f" Local AI confidence: {ai_conf:.0%}."
+    return {"destination": folder, "confidence": round(confidence, 2),
+            "reason": reason, "needs_review": confidence < 0.6,
+            "topic_scores": scores}
+
+
 def suggested_filename(name: str, title: str = "", author: str = "", ai_suggestion: dict | None = None) -> str:
     """Suggest a descriptive name; caller must not rename without a separate explicit action."""
     suggestion = ai_suggestion or {}
