@@ -1087,6 +1087,33 @@ label{display:block;color:#4e5965;font-size:11px;font-weight:650;letter-spacing:
 #advancedOutput{background:#f8fafc;border:1px solid #e0e4e8;padding:10px;border-radius:3px;color:#344252}
 pre{font:12px/1.45 Consolas,"Courier New",monospace}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}@media(max-width:480px){header{align-items:flex-start;flex-direction:column}.metric{padding:11px}.metric .value{font-size:21px}.grid{gap:7px}}
+/* Classic desktop utility appearance: restrained Windows/WinRAR-style chrome. */
+:root{color-scheme:light;--bg:#f0f0f0;--panel:#fff;--line:#c8c8c8;--muted:#606060;--text:#202020;--accent:#e5e5e5;--accent-dark:#a8a8a8;--soft:#ededed;--green:#397347}
+body{background:#f0f0f0;color:#202020;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+header{background:#f7f7f7;border-bottom:1px solid #c7c7c7;box-shadow:none;padding:9px 2.5vw}
+.logo{border:1px solid #b8b8b8;border-radius:2px;background:linear-gradient(#fff,#e5e5e5);color:#333}
+h1{font-size:18px;font-weight:600}
+main{max-width:1500px;padding:16px 2.5vw 36px}
+.welcome h2{font-size:21px;font-weight:600}
+.metric,.panel{border:1px solid #c9c9c9;border-radius:2px;box-shadow:none;background:#fff;padding:12px}
+.metric .value{color:#252525;font-size:23px}
+.panel h3{font-size:14px;font-weight:600}
+.heading-icon{filter:grayscale(1);opacity:.8;border:1px solid #d0d0d0;background:#f1f1f1;border-radius:2px}
+button{background:linear-gradient(#fff,#e7e7e7);border:1px solid #a9a9a9;color:#202020;border-radius:2px;box-shadow:inset 0 1px #fff;font-weight:500}
+button:hover{background:linear-gradient(#fff,#dcdcdc);border-color:#888}
+button:active{background:#dedede;transform:none}
+button.secondary{background:linear-gradient(#fff,#e7e7e7);border:1px solid #aaa;color:#222;box-shadow:inset 0 1px #fff}
+button.secondary:hover{background:linear-gradient(#fff,#dcdcdc);border-color:#888}
+input,select,textarea{border:1px solid #aaa;border-radius:2px;box-shadow:inset 0 1px 1px #0000000a;background:#fff;color:#202020}
+input:focus,select:focus,textarea:focus{outline:1px solid #5b9dd9;outline-offset:0;border-color:#3984c6}
+.item{background:#fff}
+.item:hover{background:#f2f6fa}
+.progress{background:#e6e6e6;border:1px solid #c5c5c5;border-radius:1px}
+.progress>div{background:#6c9ac5}
+.note{border:1px solid #d6c68e;background:#fffdf4;border-radius:2px;color:#665522}
+#advancedOutput{background:#f7f7f7;border:1px solid #d0d0d0;border-radius:2px;color:#333}
+#libraryAssistant,#aiSetupPanel{border-color:#c9c9c9!important}
+.status{border:1px solid #b9c9b9;background:#f4faf4;color:#315b36;border-radius:2px}
 </style></head><body>
 <header><div class="brand"><div class="logo">L</div><div><h1>LibraryAI</h1><p>Your private, intelligent digital library</p></div></div><div class="status">● Running locally</div></header>
 <main><section class="welcome"><h2>Your library, in one place.</h2><p>Build one searchable catalogue across books, drives, media and projects.</p></section>
