@@ -8,6 +8,12 @@ The latest release is **v0.1.3**. The installer packages include the branded Lib
 | macOS (runner architecture) | `LibraryAI-macOS.dmg` | `LibraryAI-macOS-Portable.zip` |
 | Debian/Ubuntu Linux (runner architecture) | `LibraryAI-Linux.deb` | `LibraryAI-Linux-Portable.tar.gz` |
 
+## AI-included offline edition
+
+Each platform release also builds an **AI-Included Offline** portable package. It bundles the platform's Ollama runtime and the Qwen2.5-VL 3B model. The compressed package is split into numbered parts because individual GitHub release assets are limited in size. Download every part for the same archive, plus the supplied join script, and reassemble it before extracting/installing. Windows uses `join_offline_windows.ps1` (PowerShell); macOS/Linux use `join_offline_unix.sh`. The Linux TAR.GZ and DEB are separate archives and must be joined in separate folders. After extraction or installation, first launch copies the included runtime/model into the user's writable LibraryAI data folder; it does not download the AI engine or model. Allow several GB of additional disk space for the local copy.
+
+The standard editions remain smaller and retain the existing first-run or Windows install-time AI download flow.
+
 ## Install
 
 - **Windows:** run the setup EXE. The installer includes a separate AI setup helper and, by default, downloads the official Ollama runtime and Qwen2.5-VL 3B model before the installation wizard finishes. This is a large one-time download (about 3.2 GB model; allow roughly 8 GB free). The AI setup task can be unchecked. The installer is unsigned, so Windows SmartScreen may warn. Portable users must extract the complete ZIP folder before running `LibraryAI.exe`; portable installs retain first-launch AI setup.
