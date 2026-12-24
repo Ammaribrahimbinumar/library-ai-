@@ -145,7 +145,7 @@ See [ROADMAP.md](ROADMAP.md) and [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Status
 
-The repository now includes a six-environment CI matrix (Windows, macOS and Linux; Python 3.11 and 3.12). Passing CI validates the automated suite, not every user's external-drive, OCR, Ollama or optional native-tool setup.
+The repository now includes a nine-environment test matrix (Windows, macOS and Linux; Python 3.11, 3.12 and 3.13), plus platform-specific frozen builds. Passing CI validates the automated suite, not every user's external-drive, OCR, Ollama or optional native-tool setup.
 
 Implemented foundation: dashboard, SQLite schema, collection/root registration, read-only scanner, duplicate reporting, PDF extraction, full-document OCR, local Ollama text/image identification, perceptual image matching and circuit-diagram analysis. Quick book identification checks metadata and opening pages, stopping early when confidence is sufficient.
 
