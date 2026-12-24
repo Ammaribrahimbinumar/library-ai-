@@ -685,9 +685,12 @@ def duplicates():
                 avoid = ("/downloads/", "/temp/", "/tmp/", "/cache/", "/recycle")
                 return (100 if item["is_available"] else 0) + (10 if item["root_label"] else 0) + (5 if len(Path(item["name"]).stem)>3 else 0) - (30 if any(x in p for x in avoid) else 0) - len(p)/10000
             keep = max(files, key=score)
+            review_row = db.execute("SELECT keep_file_id,status,note,reviewed_at FROM duplicate_reviews WHERE sha256=?",
+                                    (group["sha256"],)).fetchone()
             result.append({"sha256":group["sha256"],"copies":group["copies"],
                 "total_bytes":group["total_bytes"],"files":files,
                 "recommended_keep_id":keep["id"],"recommended_keep_path":keep["path"],
+                "review":dict(review_row) if review_row else None,
                 "recommendation_reason":"Heuristic suggestion: prioritises an available registered drive and avoids obvious temporary/cache locations. Review before making changes."})
         return result
 
