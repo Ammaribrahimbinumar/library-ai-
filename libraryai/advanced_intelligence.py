@@ -8,6 +8,8 @@ import shutil
 import sqlite3
 import sys
 import zipfile
+import threading
+import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +41,12 @@ def initialize_advanced_database() -> None:
           device_id TEXT NOT NULL DEFAULT '', filesystem TEXT NOT NULL DEFAULT '',
           total_bytes INTEGER, free_bytes INTEGER, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           last_verified_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, identity_changed INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS backup_settings (
+          id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0,
+          root_id INTEGER, relative_path TEXT NOT NULL DEFAULT 'LibraryAI-Backups',
+          interval_hours INTEGER NOT NULL DEFAULT 24, retention INTEGER NOT NULL DEFAULT 10,
+          last_success_at TEXT, last_error TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS audit_log (
           id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, entity_type TEXT NOT NULL,
@@ -351,10 +359,25 @@ def _device_identity(path: Path) -> tuple[str, str, int | None, int | None]:
         pass
     if os.name == "nt":
         filesystem = "Windows volume"
+        try:
+            import ctypes
+            from ctypes import wintypes
+            drive = path.resolve().anchor
+            serial, max_component, flags = wintypes.DWORD(), wintypes.DWORD(), wintypes.DWORD()
+            fs_name, volume_name = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(256)
+            ok = ctypes.windll.kernel32.GetVolumeInformationW(
+                wintypes.LPCWSTR(drive), volume_name, len(volume_name),
+                ctypes.byref(serial), ctypes.byref(max_component), ctypes.byref(flags),
+                fs_name, len(fs_name))
+            if ok:
+                device = f"windows-volume-serial:{serial.value:08X}"
+                filesystem = fs_name.value or filesystem
+        except Exception:
+            pass
     elif sys.platform == "darwin":
-        filesystem = "macOS volume"
+        filesystem = "macOS volume (st_dev)"
     else:
-        filesystem = "POSIX volume"
+        filesystem = "POSIX volume (st_dev)"
     return device, filesystem, total, free
 
 
@@ -506,3 +529,174 @@ def recover_stale_scans():
         count = cursor.rowcount
         _audit(db, "stale_scan_recovery", "scan_jobs", "all", {"interrupted": count})
     return {"interrupted_jobs": count, "message": "Interrupted jobs are safely marked; no files were moved or deleted."}
+
+
+# Scheduled off-device backups. The destination must be inside a registered root.
+_backup_scheduler_started = False
+_backup_scheduler_lock = threading.Lock()
+
+
+def _scheduled_backup_once(settings: dict) -> dict:
+    with connect() as db:
+        root = db.execute("SELECT path FROM roots WHERE id=?", (settings["root_id"],)).fetchone()
+    if root is None:
+        raise ValueError("Backup destination root is no longer registered")
+    root_path = Path(root["path"]).resolve()
+    relative = Path(settings["relative_path"])
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError("Backup destination must be a relative folder inside the registered drive")
+    destination_dir = (root_path / relative).resolve()
+    if not destination_dir.is_relative_to(root_path):
+        raise ValueError("Backup destination escapes its registered drive")
+    if not root_path.is_dir():
+        raise ValueError("Backup drive is disconnected")
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    source = data_directory() / "libraryai.db"
+    if not source.is_file():
+        raise ValueError("LibraryAI database does not exist")
+    if source.parent.stat().st_dev == destination_dir.stat().st_dev:
+        raise ValueError("Scheduled backup destination is on the same volume as the live database")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    destination = destination_dir / f"libraryai-{stamp}.db"
+    temporary = destination.with_suffix(".db.tmp")
+    src, dst = sqlite3.connect(source), sqlite3.connect(temporary)
+    try:
+        src.backup(dst)
+        if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            raise sqlite3.DatabaseError("Backup integrity check failed")
+    finally:
+        dst.close()
+        src.close()
+    temporary.replace(destination)
+    backups = sorted(destination_dir.glob("libraryai-*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for old in backups[max(1, int(settings["retention"])):]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    with connect() as db:
+        db.execute("UPDATE backup_settings SET last_success_at=CURRENT_TIMESTAMP,last_error=NULL WHERE id=1")
+        _audit(db, "scheduled_backup_created", "backup", destination.name,
+               {"path": str(destination), "size_bytes": destination.stat().st_size})
+    return {"created": True, "path": str(destination), "size_bytes": destination.stat().st_size}
+
+
+def _backup_scheduler_loop() -> None:
+    while True:
+        try:
+            with connect() as db:
+                row = db.execute("SELECT * FROM backup_settings WHERE id=1 AND enabled=1").fetchone()
+            if row:
+                settings = dict(row)
+                last = settings.get("last_success_at")
+                due = True
+                if last:
+                    try:
+                        last_dt = datetime.fromisoformat(last.replace(" ", "T"))
+                        due = (datetime.now() - last_dt).total_seconds() >= int(settings["interval_hours"]) * 3600
+                    except ValueError:
+                        due = True
+                if due:
+                    try:
+                        _scheduled_backup_once(settings)
+                    except Exception as exc:
+                        with connect() as db:
+                            db.execute("UPDATE backup_settings SET last_error=? WHERE id=1", (str(exc)[:500],))
+                            _audit(db, "scheduled_backup_failed", "backup", settings.get("root_id"), {"error": str(exc)[:300]})
+        except Exception:
+            pass
+        time.sleep(60)
+
+
+def start_backup_scheduler() -> None:
+    global _backup_scheduler_started
+    with _backup_scheduler_lock:
+        if _backup_scheduler_started:
+            return
+        _backup_scheduler_started = True
+        threading.Thread(target=_backup_scheduler_loop, name="libraryai-backup-scheduler", daemon=True).start()
+
+
+@router.post("/backup/schedule")
+def configure_backup_schedule(root_id: int, relative_path: str = "LibraryAI-Backups",
+                              interval_hours: int = 24, retention: int = 10, enabled: bool = True):
+    interval_hours = max(1, min(int(interval_hours), 720))
+    retention = max(1, min(int(retention), 100))
+    relative = Path(relative_path)
+    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+        raise HTTPException(status_code=400, detail="Backup folder must be relative to the selected registered drive")
+    with connect() as db:
+        root = db.execute("SELECT path FROM roots WHERE id=?", (root_id,)).fetchone()
+        if root is None:
+            raise HTTPException(status_code=404, detail="Registered drive not found")
+        root_path = Path(root["path"]).resolve()
+        if not root_path.is_dir():
+            raise HTTPException(status_code=409, detail="Selected backup drive is disconnected")
+        target = (root_path / relative).resolve()
+        if not target.is_relative_to(root_path):
+            raise HTTPException(status_code=400, detail="Backup folder escapes the registered drive")
+        target.mkdir(parents=True, exist_ok=True)
+        try:
+            if data_directory().stat().st_dev == target.stat().st_dev:
+                raise HTTPException(status_code=400, detail="Choose a different physical drive from the live database")
+        except OSError as exc:
+            raise HTTPException(status_code=400, detail=f"Cannot verify backup drive: {exc}")
+        db.execute("""INSERT INTO backup_settings(id,enabled,root_id,relative_path,interval_hours,retention,last_error,updated_at)
+            VALUES(1,?,?,?,?,?,NULL,CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,root_id=excluded.root_id,
+            relative_path=excluded.relative_path,interval_hours=excluded.interval_hours,
+            retention=excluded.retention,last_error=NULL,updated_at=CURRENT_TIMESTAMP""",
+            (int(enabled), root_id, str(relative), interval_hours, retention))
+        _audit(db, "backup_schedule_updated", "backup", root_id,
+               {"enabled": enabled, "relative_path": str(relative), "interval_hours": interval_hours, "retention": retention})
+    return {"enabled": enabled, "root_id": root_id, "relative_path": str(relative),
+            "interval_hours": interval_hours, "retention": retention,
+            "message": "Scheduled backup settings saved. The local scheduler checks every minute."}
+
+
+@router.get("/backup/schedule")
+def get_backup_schedule():
+    with connect() as db:
+        row = db.execute("SELECT * FROM backup_settings WHERE id=1").fetchone()
+    return dict(row) if row else {"enabled": 0, "configured": False}
+
+
+@router.post("/backup/restore")
+def restore_database_backup(filename: str):
+    if not filename or Path(filename).name != filename or not filename.endswith(".db"):
+        raise HTTPException(status_code=400, detail="Select a backup filename, not a path")
+    backup_dir = data_directory() / "backups"
+    source = (backup_dir / filename).resolve()
+    if not source.is_relative_to(backup_dir.resolve()) or not source.is_file():
+        raise HTTPException(status_code=404, detail="Backup file not found in LibraryAI backups")
+    try:
+        check = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)
+        try:
+            integrity = check.execute("PRAGMA integrity_check").fetchone()[0]
+            tables = {x[0] for x in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            check.close()
+        if integrity != "ok" or not {"collections", "roots", "files", "scan_jobs"}.issubset(tables):
+            raise ValueError("Backup failed integrity or schema validation")
+    except (sqlite3.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=f"Backup cannot be restored: {exc}")
+    live = data_directory() / "libraryai.db"
+    safety = backup_dir / f"pre-restore-{datetime.now().strftime('%Y%m%d-%H%M%S')}.db"
+    if live.exists():
+        src, dst = sqlite3.connect(live), sqlite3.connect(safety)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+    temp = live.with_suffix(".restore.tmp")
+    src, dst = sqlite3.connect(source), sqlite3.connect(temp)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    temp.replace(live)
+    return {"restored": True, "filename": filename,
+            "safety_backup": safety.name if safety.exists() else None,
+            "message": "Database restored. A pre-restore safety backup was retained. Restart LibraryAI before continuing."}
