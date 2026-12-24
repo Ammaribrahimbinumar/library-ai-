@@ -12,12 +12,12 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Preview and build complete or custom folder structures for books, study resources, electronics, software, media and operating-system images.
 - Preview and apply a conservative category-based file organisation plan, with a local operation journal and per-file undo.
 - Keep separate collections for personal and family libraries.
-- Read scanned PDFs with local Tesseract OCR (English, Urdu and Arabic).
+- Read scanned PDFs and extract diagram labels from images with local Tesseract OCR (English, Urdu and Arabic), preserving word boxes and line layout for searching.
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
 - List ZIP, TAR, RAR and 7z archive contents without extracting files.
 - Recognise Windows, macOS and Linux installers, executable signatures and operating-system disk images.
 - Read package identity/version metadata from Debian packages, MSIX/APPX manifests, Java archives and macOS XAR PKGs; inspect APK manifests (text or binary XML), UDF volume labels, DMG UDIF metadata, Windows PE resources, ELF/Mach-O architectures and Snap metadata when optional tools are installed.
-- Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
+- Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised. Combine OCR labels with vision-model circuit analysis when available.
 - Provide storage analytics by drive/category/extension, largest-file reports, a review queue and an audit log.
 - Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.
 - Batch-index rotation- and centre-crop-aware image fingerprints, find visually similar image groups, and compare saved AI circuit descriptions for semantic circuit matches.
