@@ -26,6 +26,7 @@ Static review flags executable/script/installer extensions, macro-enabled Office
 
 ## Backups and audit
 - POST /api/backup/database creates a consistent SQLite backup in data/backups/.
+- Configure a scheduled backup to a separate registered volume from the dashboard. Retention only removes LibraryAI-created `libraryai-auto-*.db` backups. A restore is refused while a scan is active; a pre-restore safety copy is created.
 - GET /api/backup/catalog.json exports catalogue records as JSON.
 - GET /api/audit-log shows advanced maintenance and export events.
 - Keep a copy of database backups on another physical drive. The catalogue export does not include source file contents.
@@ -33,12 +34,18 @@ Static review flags executable/script/installer extensions, macro-enabled Office
 ## Packaging
 start_libraryai.bat creates/uses a virtual environment and launches the local server. build_windows.bat uses PyInstaller to create an onedir Windows build. Packaging is an initial build path, not a signed installer; Windows Defender/SmartScreen may still display warnings. A packaged build and cross-platform installers must be smoke-tested on their target operating systems before being called production-ready.
 
+## Package metadata readers
+- `pip install -r requirements-optional.txt` adds optional PE, RPM, 7z and RAR readers.
+- MSI property extraction can use `msiinfo` from the free `msitools` system package.
+- Snap metadata can use `unsquashfs` from `squashfs-tools`; it reads `meta/snap.yaml` to stdout and does not extract the package.
+- macOS PKG files with XAR containers can expose PackageInfo identifier/version/title. APK metadata is read from text or binary AndroidManifest.xml. UDF volume descriptors can expose the filesystem and volume label.
+
 ## Known limitations
-- MSI/MSIX, macOS PKG/DMG, RPM, Flatpak/Snap and UDF image parsing remain format-dependent and incomplete. LibraryAI identifies many formats and reads selected static metadata, but it does not unpack or install them.
-- No antivirus engine or online reputation service is included.
+- DMG payload and resource-fork analysis, Flatpak bundle internals, some MSI tables, complex APK resource references and full UDF file-tree enumeration remain incomplete. LibraryAI identifies many formats and reads selected static metadata, but it does not unpack or install them.
+- ClamAV is optional and must be installed with current signatures by the user; no online reputation service is included.
 - Drive identity is best-effort, not a cryptographically verified hardware identity.
 - Similarity results are review-only. No duplicate deletion is implemented.
-- Backups are created locally; automatic off-device backup scheduling is not yet implemented.
+- Off-drive backups require the external volume to be connected at the scheduled time. A disconnected destination records an error and retries on a later scheduler check.
 - The UI is a local web dashboard. Platform-specific PyInstaller build scripts exist, but macOS/Linux packages, code signing and native installers still need target-platform validation.
 
 
