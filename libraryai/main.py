@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 
@@ -24,7 +25,19 @@ from .advanced_intelligence import router as advanced_router, initialize_advance
 import shutil
 import threading
 
-app = FastAPI(title="LibraryAI", version="0.1.0", description="Local-first digital library organiser")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_database()
+    initialize_advanced_database()
+    # Recover jobs left active by a previous process; no source files are touched.
+    from .advanced_intelligence import recover_stale_scans
+    recover_stale_scans()
+    start_backup_scheduler()
+    yield
+
+
+app = FastAPI(title="LibraryAI", version="0.1.0",
+              description="Local-first digital library organiser", lifespan=lifespan)
 
 app.include_router(advanced_router)
 
@@ -52,16 +65,6 @@ class StructureInput(BaseModel):
 class OrganiseInput(BaseModel):
     root_id: int
     file_ids: list[int] = Field(default_factory=list, max_length=10000)
-
-
-@app.on_event("startup")
-def startup() -> None:
-    initialize_database()
-    initialize_advanced_database()
-    # Recover jobs left active by a previous process; no source files are touched.
-    from .advanced_intelligence import recover_stale_scans
-    recover_stale_scans()
-    start_backup_scheduler()
 
 
 @app.get("/api/health")
