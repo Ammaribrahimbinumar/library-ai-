@@ -22,3 +22,42 @@ def test_unsupported_extension(tmp_path):
     try: inspect_platform_file(path)
     except ValueError: return
     assert False, 'Unsupported file should be rejected'
+
+def test_apk_text_manifest_metadata(tmp_path):
+    path = tmp_path / "sample.apk"
+    manifest = b'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+      package="org.example.demo" android:versionCode="12" android:versionName="1.2">
+      <application android:label="Demo App"/>
+    </manifest>'''
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("AndroidManifest.xml", manifest)
+    result = inspect_platform_file(path)
+    assert result["name"] == "Demo App"
+    assert "org.example.demo" in result["notes"][0]
+    assert result["version"] == "1.2"
+
+
+def test_udf_volume_descriptor_detection(tmp_path):
+    import struct
+    from libraryai.platform_intelligence import _udf_info
+    path = tmp_path / "disc.iso"
+    with path.open("wb") as handle:
+        handle.truncate(258 * 2048)
+    with path.open("r+b") as handle:
+        handle.seek(16 * 2048 + 1); handle.write(b"BEA01")
+        handle.seek(17 * 2048 + 1); handle.write(b"NSR03")
+        anchor = bytearray(2048)
+        struct.pack_into("<H", anchor, 0, 2)
+        struct.pack_into("<II", anchor, 16, 2048, 257)
+        handle.seek(256 * 2048); handle.write(anchor)
+        lvd = bytearray(2048)
+        struct.pack_into("<H", lvd, 0, 6)
+        label = bytearray(128)
+        label[0] = 8
+        label[1:8] = b"TESTVOL"
+        label[-1] = 8
+        lvd[84:212] = label
+        handle.seek(257 * 2048); handle.write(lvd)
+    info = _udf_info(path)
+    assert info["filesystem"] == "UDF"
+    assert info["volume_label"] == "TESTVOL"
