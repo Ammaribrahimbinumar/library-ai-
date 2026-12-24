@@ -91,6 +91,8 @@ python run_libraryai.py
 
 ## Native desktop applications
 
+Each release also includes an **AI-Included Offline** package for Windows, macOS and Linux. These larger portable packages bundle the Ollama runtime and Qwen2.5-VL 3B model, so the AI engine/model do not need to be downloaded during setup or first launch. GitHub's per-file size limit means these archives are published as numbered parts; download all parts and use the platform join script supplied with the release before extracting. The first launch copies the bundled AI files into the user's writable application-data folder. Standard downloads remain available as smaller alternatives. See [offline installer instructions](docs/INSTALLERS.md).
+
 LibraryAI can be built as a native desktop executable bundle:
 
 - **Windows:** `dist/LibraryAI/LibraryAI.exe` (keep the complete folder).
