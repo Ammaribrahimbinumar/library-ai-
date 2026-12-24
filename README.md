@@ -1,5 +1,21 @@
 # LibraryAI
 
+## Download LibraryAI
+
+**Choose your operating system:**
+
+| Platform | Installer (recommended) | Portable download |
+|---|---|---|
+| Windows 10/11 (64-bit) | [Download Windows Setup (.exe)](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Setup.exe) | [Portable ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Portable.zip) |
+| macOS | [Download macOS disk image (.dmg)](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS.dmg) | [Portable app ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS-Portable.zip) |
+| Debian / Ubuntu Linux | [Download Linux package (.deb)](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux.deb) | [Portable TAR.GZ](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux-Portable.tar.gz) |
+
+[**View all releases and version notes**](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
+
+> These download links become active after the first successful tagged release. Windows and macOS packages are currently unsigned; macOS is not notarised. Linux DEB is for Debian-based distributions. Check the release notes for supported architectures and installation instructions.
+
+---
+
 A free, local-first digital library and multi-drive asset organiser for Windows, macOS and Linux.
 
 ## What it will do
@@ -79,7 +95,7 @@ LibraryAI can be built as a native desktop executable bundle:
 
 Use `build_windows.bat` on Windows, `sh build_macos.sh` on macOS, or `sh build_linux.sh` on Linux. Prebuilt CI artifacts are available from GitHub Actions. Tag a release with a version such as `v0.2.0` to generate downloadable platform packages attached to a GitHub Release. See [Native desktop build instructions](docs/PLATFORM_BUILDS.md).
 
-Tagged releases also produce an unsigned Windows setup installer, macOS DMG, and Linux DEB package. Windows code signing, macOS Developer ID signing/notarisation, Linux AppImage/RPM packages and additional CPU architecture variants remain future work. See [installer details](docs/INSTALLERS.md).
+Tagged releases also produce an unsigned Windows setup installer, macOS DMG, and Linux DEB package. Stable direct-download links are listed at the top of this README. Windows code signing, macOS Developer ID signing/notarisation, Linux AppImage/RPM packages and additional CPU architecture variants remain future work. See [installer details](docs/INSTALLERS.md).
 
 ## Safety principles
 
