@@ -584,6 +584,32 @@ def refresh_drive_identities():
     return {"roots": results, "note": "Device IDs are OS-provided volume identifiers, not guaranteed hardware serial numbers. A changed ID is flagged; LibraryAI never silently remaps a drive."}
 
 
+@router.post("/drives/acknowledge-identity")
+def acknowledge_drive_identity(root_id: int):
+    with connect() as db:
+        row = db.execute("SELECT path,label FROM roots WHERE id=?", (root_id,)).fetchone()
+        existing = db.execute("SELECT root_id FROM drive_identity WHERE root_id=?", (root_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Registered drive not found")
+    if existing is None:
+        raise HTTPException(status_code=409, detail="Refresh drive identities before acknowledging a drive")
+    path = Path(row["path"]).resolve()
+    if not path.is_dir():
+        raise HTTPException(status_code=409, detail="Drive is unavailable; reconnect it before acknowledging its identity")
+    try:
+        device, filesystem, total, free = _device_identity(path)
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail=f"Could not verify the drive: {exc}")
+    with connect() as db:
+        db.execute("""UPDATE drive_identity SET device_id=?,filesystem=?,total_bytes=?,free_bytes=?,
+            identity_changed=0,last_verified_at=CURRENT_TIMESTAMP WHERE root_id=?""",
+            (device, filesystem, total, free, root_id))
+        _audit(db, "drive_identity_acknowledged", "root", root_id,
+               {"device_id": device, "label": row["label"], "path": str(path)})
+    return {"acknowledged": True, "root_id": root_id, "path": str(path),
+            "device_id": device, "message": "You confirmed the device currently connected at this registered path. Future identity checks will compare against it."}
+
+
 @router.get("/drives/identities")
 def list_drive_identities():
     with connect() as db:
