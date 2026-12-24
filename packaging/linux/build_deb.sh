@@ -31,5 +31,5 @@ Description: Local-first digital library and file intelligence manager
  A desktop application for cataloguing, searching and organising local files.
 CONTROL
 
-dpkg-deb --root-owner-group --build "$PKG_ROOT" "$ROOT_DIR/LibraryAI-linux-$ARCH.deb"
-echo "Created $ROOT_DIR/LibraryAI-linux-$ARCH.deb"
+dpkg-deb --root-owner-group --build "$PKG_ROOT" "$ROOT_DIR/LibraryAI-Linux.deb"
+echo "Created $ROOT_DIR/LibraryAI-Linux.deb"
