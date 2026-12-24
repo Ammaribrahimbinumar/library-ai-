@@ -30,8 +30,9 @@
 - [x] Audit log for advanced maintenance events
 - [x] Scheduled integrity-checked off-device backups with retention
 - [x] Validated local/external restore with pre-restore safety copy
-- [ ] Batch duplicate review actions (never automatic deletion)
-- [ ] Semantic duplicate review for circuit diagrams and OCR layout variants
+- [x] Batch duplicate review decisions and keep-copy annotations (never automatic deletion)
+- [x] Semantic circuit similarity review using saved local-AI descriptions
+- [ ] OCR layout-aware semantic duplicate review
 
 ## Milestone 4 — Media, archives and software
 - [x] Audio/video metadata via optional FFprobe
