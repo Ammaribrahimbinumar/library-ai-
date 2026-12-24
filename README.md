@@ -178,9 +178,9 @@ All classification runs locally from information already stored in LibraryAI. No
 The **Advanced intelligence & maintenance** dashboard includes:
 - Storage analytics by registered root, category and extension, plus the 100 largest indexed files.
 - Document fingerprints and near-duplicate book/document comparison. This uses text already extracted or OCRed into the database; it does not reopen PDFs or run OCR. Similarity results are review-only and can include different editions or translations.
-- Batch image fingerprinting and visual similarity groups. These use perceptual hashes and may miss rotated/cropped images or produce false matches.
+- Batch image fingerprinting and visual similarity groups. These use original, rotated and centre-cropped perceptual hashes; they improve matching but may still produce false matches.
 - A review queue for missing files, scan errors, unknown categories and PDF/OCR metadata issues.
-- Static security triage for executable/script/installer extensions, macro-enabled Office files and misleading double extensions. This is not antivirus or malware scanning.
+- Static security triage for executable/script/installer extensions, macro-enabled Office files and misleading double extensions, plus optional user-triggered local ClamAV scans.
 - Best-effort drive identity and capacity checks. A changed OS device identifier is flagged; the app does not silently remap a drive.
 - JSON catalogue export, consistent SQLite database backups in `data/backups/`, and an audit log.
 
@@ -188,7 +188,7 @@ See [advanced feature documentation](docs/ADVANCED_FEATURES.md) and [first-run s
 
 ### Windows launch and build
 
-Double-click `start_libraryai.bat` to create/use the local virtual environment, install requirements and launch LibraryAI. To create an initial PyInstaller onedir build, run `build_windows.bat`. This is not a signed installer and still needs Windows smoke testing. Native macOS/Linux packaged builds are not yet provided.
+Double-click `start_libraryai.bat` to create/use the local virtual environment, install requirements and launch LibraryAI. To create an initial PyInstaller onedir build, run `build_windows.bat`. This is not a signed installer and still needs Windows smoke testing. Run `sh build_unix.sh` on macOS/Linux for a platform-specific PyInstaller build; native installers and code signing are still outstanding.
 
 
 ## Latest development additions
