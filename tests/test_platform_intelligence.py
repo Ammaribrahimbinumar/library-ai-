@@ -61,3 +61,18 @@ def test_udf_volume_descriptor_detection(tmp_path):
     info = _udf_info(path)
     assert info["filesystem"] == "UDF"
     assert info["volume_label"] == "TESTVOL"
+
+def test_macos_pkg_xar_package_info(tmp_path):
+    import struct
+    import zlib
+    path = tmp_path / "example.pkg"
+    package_info = b'<pkg-info identifier="org.example.pkg" version="5.1" install-location="/" auth="root"><title>Example Installer</title></pkg-info>'
+    toc = (f'<xar><toc><file><name>PackageInfo</name><type>file</type><data><length>{len(package_info)}</length><offset>0</offset><size>{len(package_info)}</size></data></file></toc></xar>').encode()
+    compressed = zlib.compress(toc)
+    header = b"xar!" + struct.pack(">HHQQI", 28, 1, len(compressed), len(toc), 0)
+    path.write_bytes(header + compressed + package_info)
+    result = inspect_platform_file(path)
+    assert result["platform"] == "macOS"
+    assert result["name"] == "Example Installer"
+    assert result["version"] == "5.1"
+    assert result["confidence"] == "high"
