@@ -977,21 +977,31 @@ def dashboard():
 DASHBOARD = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LibraryAI</title><style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#141d32;--line:#293651;--muted:#9aabc7;--text:#edf2ff;--accent:#9b8cff;--cyan:#57d8cf}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#202754 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.5 Segoe UI,Arial,sans-serif}
-header{padding:25px 5vw;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:15px}
-.brand{display:flex;gap:12px;align-items:center}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#08111f;font-weight:900;font-size:22px}
-h1{font-size:21px;margin:0}header p,.muted{color:var(--muted);margin:3px 0 0;font-size:13px}.status{border:1px solid #286b64;color:#8de9d7;border-radius:99px;padding:7px 12px;font-size:12px}
-main{max-width:1200px;margin:auto;padding:34px 4vw 60px}.welcome{margin-bottom:24px}.welcome h2{font-size:28px;margin:0 0 5px}.welcome p{color:var(--muted);margin:0}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.metric,.panel{background:linear-gradient(160deg,#192440,var(--panel));border:1px solid var(--line);border-radius:16px;padding:19px}
-.metric .value{font-size:27px;font-weight:750;margin-top:7px}.metric .label{font-size:12px;color:var(--muted)}
-.columns{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}.panel h3{margin:0 0 13px;font-size:16px}
-button{background:var(--accent);border:0;color:#0b1020;font-weight:700;padding:10px 14px;border-radius:9px;cursor:pointer}button.secondary{background:#293957;color:var(--text)}
-input,select{width:100%;background:#0c1425;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px;margin:5px 0 12px}
-label{display:block;color:var(--muted);font-size:12px}form{margin-top:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.empty{color:var(--muted);padding:12px 0}
-.progress{height:9px;background:var(--line);border-radius:8px;overflow:hidden;margin:10px 0}.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}.note{margin-top:17px;padding:13px 15px;border:1px solid #62562e;background:#292415;border-radius:10px;color:#f1d99a;font-size:13px}
-@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}@media(max-width:480px){header{align-items:flex-start;flex-direction:column}.metric{padding:13px}.metric .value{font-size:21px}}
+:root{color-scheme:light;--bg:#f1f3f5;--panel:#fff;--line:#d5d9df;--muted:#68717d;--text:#20252b;--accent:#2675c9;--accent-dark:#185da7;--soft:#e8edf3;--green:#21864b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Tahoma,Arial,sans-serif}
+header{padding:12px 3vw;background:#fff;border-bottom:1px solid #c9ced5;box-shadow:0 1px 2px #0000000b;display:flex;justify-content:space-between;align-items:center;gap:15px}
+.brand{display:flex;gap:10px;align-items:center}.logo{width:36px;height:36px;border:1px solid #b9cce0;border-radius:5px;background:linear-gradient(#fafdff,#dce9f6);display:grid;place-items:center;color:#1b5e9e;font-weight:800;font-size:21px}
+h1{font-size:19px;margin:0;font-weight:650}header p,.muted{color:var(--muted);margin:3px 0 0;font-size:12px}.status{border:1px solid #b8dec7;color:#176b38;background:#effaf3;border-radius:3px;padding:5px 10px;font-size:12px}
+main{max-width:1440px;margin:auto;padding:20px 3vw 45px}.welcome{margin-bottom:16px}.welcome h2{font-size:23px;margin:0 0 3px;font-weight:600}.welcome p{color:var(--muted);margin:0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.metric,.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px;box-shadow:0 1px 2px #17212b0a}
+.metric .value{font-size:25px;font-weight:650;margin-top:5px;color:#243b53}.metric .label{font-size:11px;color:var(--muted);font-weight:650;letter-spacing:.35px}
+.columns{display:grid;grid-template-columns:1.1fr .9fr;gap:10px}.panel h3{margin:0 0 11px;font-size:15px;font-weight:650;display:flex;align-items:center;gap:7px}
+.panel h3:before{content:"▤";color:#3977b8;font-size:16px;font-weight:400}
+button{background:var(--accent);border:1px solid var(--accent-dark);color:#fff;font-weight:600;padding:7px 11px;border-radius:3px;cursor:pointer;font:600 13px "Segoe UI",Tahoma,Arial,sans-serif;box-shadow:inset 0 1px #ffffff30}
+button:hover{background:var(--accent-dark)}button:active{transform:translateY(1px)}button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:linear-gradient(#fff,#e9edf2);border:1px solid #c5cbd3;color:#263442;box-shadow:inset 0 1px #fff}
+button.secondary:hover{background:#e3ebf4;border-color:#9eb6cf}
+input,select,textarea{width:100%;background:#fff;border:1px solid #bfc6ce;color:var(--text);padding:7px 9px;border-radius:3px;margin:4px 0 10px;font:13px "Segoe UI",Tahoma,Arial,sans-serif;box-shadow:inset 0 1px 2px #00000008}
+input:focus,select:focus,textarea:focus{outline:2px solid #9bc5ed;outline-offset:0;border-color:#438acb}
+label{display:block;color:#4e5965;font-size:11px;font-weight:650;letter-spacing:.25px}form{margin-top:10px}.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.item{padding:9px 8px;border-bottom:1px solid #e5e8ec;background:#fff}.item:last-child{border:0}.item:hover{background:#f7faff}.empty{color:var(--muted);padding:12px 0}
+.progress{height:8px;background:#e1e5ea;border:1px solid #cbd1d8;border-radius:2px;overflow:hidden;margin:9px 0}.progress>div{height:100%;width:0;background:#3b8bd4;transition:width .2s}
+.note{margin-top:14px;padding:10px 12px;border:1px solid #e6d28d;background:#fff9e5;border-radius:3px;color:#725b1b;font-size:12px}
+#fileResults .item{border:1px solid #e0e4e8;border-radius:3px;margin:7px 0;padding:10px}
+#advancedOutput{background:#f8fafc;border:1px solid #e0e4e8;padding:10px;border-radius:3px;color:#344252}
+pre{font:12px/1.45 Consolas,"Courier New",monospace}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}@media(max-width:480px){header{align-items:flex-start;flex-direction:column}.metric{padding:11px}.metric .value{font-size:21px}.grid{gap:7px}}
 </style></head><body>
 <header><div class="brand"><div class="logo">L</div><div><h1>LibraryAI</h1><p>Your private, intelligent digital library</p></div></div><div class="status">● Running locally</div></header>
 <main><section class="welcome"><h2>Your library, in one place.</h2><p>Build one searchable catalogue across books, drives, media and projects.</p></section>
