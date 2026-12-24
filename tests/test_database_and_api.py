@@ -235,7 +235,8 @@ def test_root_remap_updates_catalogue_paths_without_moving_files(tmp_path, monke
         assert remapped.json()['files_present_at_new_path'] == 1
         with connect() as db:
             saved_root = db.execute('SELECT path FROM roots WHERE id=?',(root['id'],)).fetchone()
-            saved_file = db.execute('SELECT path FROM files WHERE root_id=?',(root['id'],)).fetchone()
+            saved_file = db.execute('SELECT path,sha256 FROM files WHERE root_id=?',(root['id'],)).fetchone()
         assert saved_root['path'] == str(new_root.resolve())
         assert saved_file['path'] == str((new_root / 'book.pdf').resolve())
+        assert saved_file['sha256'] is None
         assert (old_root / 'book.pdf').is_file() and (new_root / 'book.pdf').is_file()
