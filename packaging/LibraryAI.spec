@@ -13,6 +13,12 @@ else:
     APP_ICON = None
 fitz_datas, fitz_binaries, fitz_hidden = collect_all("pymupdf")
 zstd_datas, zstd_binaries, zstd_hidden = collect_all("zstandard")
+bundled_ai_datas = []
+if __import__("os").environ.get("LIBRARYAI_INCLUDE_AI_BUNDLE") == "1":
+    bundled_ai = ROOT / "bundled-ai"
+    if not (bundled_ai / "runtime").is_dir() or not (bundled_ai / "models" / "manifests").is_dir():
+        raise SystemExit("AI-included build requested, but bundled-ai runtime/model payload is missing.")
+    bundled_ai_datas.append((str(bundled_ai), "bundled-ai"))
 hidden = (fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
           + collect_submodules("libraryai") + ["libraryai.main"])
 
@@ -20,7 +26,7 @@ a = Analysis(
     [str(ROOT / "run_libraryai.py")],
     pathex=[str(ROOT)],
     binaries=fitz_binaries + zstd_binaries,
-    datas=fitz_datas + zstd_datas,
+    datas=fitz_datas + zstd_datas + bundled_ai_datas,
     hiddenimports=hidden + zstd_hidden,
     hookspath=[],
     hooksconfig={},
