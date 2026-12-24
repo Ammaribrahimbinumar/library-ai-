@@ -229,15 +229,19 @@ def _download_runtime() -> Path:
     _set(status="downloading_runtime", stage="Downloading local AI engine",
          message=f"Downloading the official Ollama runtime ({asset_name}).",
          downloaded=0, total=0, percent=0)
-    with _urlopen("https://api.github.com/repos/ollama/ollama/releases/latest",
-                  timeout=20, headers={"Accept": "application/vnd.github+json",
-                                       "User-Agent": "LibraryAI"}) as response:
-        release = json.loads(response.read().decode("utf-8"))
-    asset = next((a for a in release.get("assets", []) if a.get("name") == asset_name), None)
-    if not asset:
-        raise RuntimeError(f"The official Ollama release does not publish {asset_name} for this platform.")
-    url = asset["browser_download_url"]
-    expected = (asset.get("digest") or "").removeprefix("sha256:")
+    # Prefer API checksum metadata, but fall back to the official latest-download
+    # redirect when shared CI runners exhaust GitHub's unauthenticated API quota.
+    asset = None
+    try:
+        with _urlopen("https://api.github.com/repos/ollama/ollama/releases/latest",
+                      timeout=20, headers={"Accept": "application/vnd.github+json",
+                                           "User-Agent": "LibraryAI"}) as response:
+            release = json.loads(response.read().decode("utf-8"))
+        asset = next((a for a in release.get("assets", []) if a.get("name") == asset_name), None)
+    except Exception:
+        asset = None
+    url = (asset or {}).get("browser_download_url") or f"https://github.com/ollama/ollama/releases/latest/download/{asset_name}"
+    expected = ((asset or {}).get("digest") or "").removeprefix("sha256:")
     runtime_dir = data_directory() / "ai-runtime"
     runtime_dir.mkdir(parents=True, exist_ok=True)
     install_dir = runtime_dir / "current"
@@ -248,7 +252,7 @@ def _download_runtime() -> Path:
     archive = runtime_dir / asset_name
     digest = hashlib.sha256()
     downloaded = 0
-    total = int(asset.get("size") or 0)
+    total = int((asset or {}).get("size") or 0)
     temp = archive.with_suffix(archive.suffix + ".part")
     with _urlopen(url, timeout=90, headers={"User-Agent": "LibraryAI"}) as response, temp.open("wb") as output:
         while True:
