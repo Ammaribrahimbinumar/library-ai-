@@ -91,3 +91,21 @@ def test_pdf_metadata_and_text_extraction(tmp_path):
     assert result['title'] == 'Electronics Reference'
     assert result['author'] == 'Test Author'
     assert 'electronics reference' in result['extracted_text'].lower()
+
+def test_ocr_processes_every_page_without_page_cap(tmp_path, monkeypatch):
+    import pymupdf
+    from libraryai import ocr
+    path = tmp_path / 'many-pages.pdf'
+    document = pymupdf.open()
+    for index in range(30):
+        page = document.new_page()
+        page.insert_text((72, 72), f'Page {index + 1}')
+    document.save(path)
+    document.close()
+    monkeypatch.setattr(ocr, 'ocr_status', lambda: {'available':True,'installed_languages':['eng']})
+    monkeypatch.setattr(ocr.pytesseract, 'image_to_string', lambda image, **kwargs: 'recognised text')
+    result = ocr.ocr_pdf(path, languages='eng')
+    assert result['pages_processed'] == 30
+    assert result['total_pages'] == 30
+    assert result['truncated'] is False
+    assert result['ocr_text'].count('recognised text') == 30
