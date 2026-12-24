@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -37,20 +37,21 @@ jobs:
         run: python -m pytest -q
 
   packaged-app:
-    name: Frozen app smoke test (${{ matrix.os }})
+    name: Frozen app smoke test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     needs: test
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.13"]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install build dependencies
         run: |
@@ -63,7 +64,7 @@ jobs:
       - name: Upload platform build
         uses: actions/upload-artifact@v4
         with:
-          name: LibraryAI-${{ matrix.os }}
+          name: LibraryAI-${{ matrix.os }}-py${{ matrix.python-version }}
           path: dist/LibraryAI/
           if-no-files-found: error
           retention-days: 14
