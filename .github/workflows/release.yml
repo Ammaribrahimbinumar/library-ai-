@@ -21,7 +21,7 @@ jobs:
     name: Build ${{ matrix.os }} desktop app
     runs-on: ${{ matrix.os }}
     env:
-      LIBRARYAI_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+      LIBRARYAI_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || (github.ref_name == 'v0.1.3-release' && 'v0.1.3' || github.ref_name) }}
     strategy:
       fail-fast: false
       matrix:
@@ -90,7 +90,7 @@ jobs:
       - name: Publish GitHub Release with installers
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || (github.ref_name == 'v0.1.3-release' && 'v0.1.3' || github.ref_name) }}
           target_commitish: ${{ github.sha }}
           name: LibraryAI ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           generate_release_notes: true
