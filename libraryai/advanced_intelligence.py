@@ -49,6 +49,10 @@ def initialize_advanced_database() -> None:
           total_bytes INTEGER, free_bytes INTEGER, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           last_verified_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, identity_changed INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS duplicate_reviews (
+          sha256 TEXT PRIMARY KEY, keep_file_id INTEGER, status TEXT NOT NULL DEFAULT 'reviewed',
+          note TEXT NOT NULL DEFAULT '', reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE TABLE IF NOT EXISTS backup_settings (
           id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0,
           root_id INTEGER, relative_path TEXT NOT NULL DEFAULT 'LibraryAI-Backups',
@@ -276,6 +280,88 @@ def similar_media(limit: int = 1000):
             groups.append({"file": {"file_id": a["file_id"], "name": a["name"], "path": a["path"],
                                     "root_label": a["root_label"]}, "matches": matches})
     return {"groups": groups, "note": "Duration/stream similarity is a weak candidate signal, not proof of duplicate media. Review manually."}
+
+
+@router.post("/duplicates/review")
+def record_duplicate_review(sha256: str, keep_file_id: int | None = None,
+                            status: str = "reviewed", note: str = ""):
+    digest = (sha256 or "").strip().lower()
+    if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+        raise HTTPException(status_code=400, detail="A valid SHA-256 group hash is required")
+    if status not in {"reviewed", "keep_selected", "needs_review"}:
+        raise HTTPException(status_code=400, detail="Unsupported review status")
+    with connect() as db:
+        group = db.execute("SELECT id FROM files WHERE sha256=? AND scan_status<>'missing'", (digest,)).fetchall()
+        if len(group) < 2:
+            raise HTTPException(status_code=404, detail="Duplicate group is no longer present")
+        if keep_file_id is not None and keep_file_id not in {row["id"] for row in group}:
+            raise HTTPException(status_code=400, detail="Selected keep-file is not part of this duplicate group")
+        db.execute("""INSERT INTO duplicate_reviews(sha256,keep_file_id,status,note,reviewed_at)
+            VALUES (?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(sha256) DO UPDATE SET
+            keep_file_id=excluded.keep_file_id,status=excluded.status,note=excluded.note,reviewed_at=CURRENT_TIMESTAMP""",
+            (digest, keep_file_id, status, (note or "")[:1000]))
+        _audit(db, "duplicate_group_reviewed", "duplicate_group", digest,
+               {"keep_file_id": keep_file_id, "status": status})
+    return {"saved": True, "sha256": digest, "keep_file_id": keep_file_id, "status": status,
+            "message": "Review decision recorded. No duplicate files were deleted or moved."}
+
+
+@router.get("/duplicates/reviews")
+def list_duplicate_reviews(limit: int = 500):
+    limit = max(1, min(limit, 2000))
+    with connect() as db:
+        rows = db.execute("""SELECT d.*,f.name AS keep_filename,f.path AS keep_path
+            FROM duplicate_reviews d LEFT JOIN files f ON f.id=d.keep_file_id
+            ORDER BY d.reviewed_at DESC LIMIT ?""", (limit,)).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/images/semantic-similar")
+def semantic_similar_images(limit: int = 1500):
+    limit = max(1, min(limit, 3000))
+    with connect() as db:
+        rows = db.execute("""SELECT f.id,f.name,f.path,a.result_json,r.label AS root_label
+            FROM ai_identifications a JOIN files f ON f.id=a.file_id JOIN roots r ON r.id=f.root_id
+            WHERE f.scan_status<>'missing' ORDER BY a.id DESC LIMIT ?""", (limit,)).fetchall()
+    items, seen = [], set()
+    for row in rows:
+        if row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        try:
+            data = json.loads(row["result_json"])
+            suggestion = data.get("suggestion", data) if isinstance(data, dict) else {}
+        except (TypeError, ValueError):
+            continue
+        circuit_type = _normalise(str(suggestion.get("circuit_type") or ""))
+        circuit_name = _normalise(str(suggestion.get("circuit_name") or ""))
+        components = {_normalise(str(x)) for x in suggestion.get("major_components", []) if str(x).strip()}
+        if circuit_type or circuit_name:
+            items.append({"file_id": row["id"], "name": row["name"], "path": row["path"],
+                          "root_label": row["root_label"], "circuit_type": circuit_type,
+                          "circuit_name": circuit_name, "components": components})
+    groups, used = [], set()
+    for i, first in enumerate(items):
+        if first["file_id"] in used:
+            continue
+        matches = []
+        for second in items[i+1:]:
+            if second["file_id"] in used:
+                continue
+            overlap = len(first["components"] & second["components"]) / max(1, len(first["components"] | second["components"]))
+            same_type = bool(first["circuit_type"] and first["circuit_type"] == second["circuit_type"])
+            same_name = bool(first["circuit_name"] and first["circuit_name"] == second["circuit_name"])
+            if same_name or (same_type and overlap >= 0.25):
+                matches.append({"file_id": second["file_id"], "name": second["name"], "path": second["path"],
+                                "root_label": second["root_label"], "same_circuit_type": same_type,
+                                "component_overlap": round(overlap, 3)})
+                used.add(second["file_id"])
+        if matches:
+            used.add(first["file_id"])
+            groups.append({"file": {"file_id": first["file_id"], "name": first["name"], "path": first["path"],
+                                    "root_label": first["root_label"], "circuit_type": first["circuit_type"],
+                                    "circuit_name": first["circuit_name"]}, "matches": matches})
+    return {"groups": groups, "note": "Semantic matches use saved local-AI descriptions and are suggestions only. Different circuits may share components; review the actual diagrams."}
 
 
 @router.get("/storage/analytics")
