@@ -18,7 +18,7 @@ from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
-from .organizer import destination_for, suggested_filename
+from .organizer import destination_for, suggested_filename, classification_details
 from .image_intelligence import inspect_image as inspect_image_file_data, hash_distance, thumbnail_bytes, SUPPORTED_IMAGE_EXTENSIONS
 from .advanced_intelligence import router as advanced_router, initialize_advanced_database, start_backup_scheduler
 import shutil
@@ -802,12 +802,13 @@ def preview_organisation(payload: OrganiseInput):
         except (TypeError, ValueError):
             ai_suggestion = {}
         content = (row["extracted_text"] or "") + "\\n" + (row["ocr_text"] or "")
-        folder = destination_for(
+        classification = classification_details(
             row["name"], row["category"], row["title"] or "", row["author"] or "",
             subject=row["subject"] or "", keywords=row["keywords"] or "",
             language_hint=row["language_hint"] or "unknown", content=content,
             ai_suggestion=ai_suggestion,
         )
+        folder = classification["destination"]
         proposed_name = suggested_filename(row["name"], row["title"] or "", row["author"] or "", ai_suggestion)
         target_dir = safe_child(root, folder)
         target = target_dir / source.name
@@ -815,7 +816,7 @@ def preview_organisation(payload: OrganiseInput):
                    "title":row["title"] or ai_suggestion.get("title") or "",
                    "author":row["author"] or ai_suggestion.get("author") or "",
                    "suggested_name":proposed_name if proposed_name != source.name else "",
-                   "ai_used":bool(ai_suggestion)}
+                   "ai_used":bool(ai_suggestion), "classification_confidence":classification["confidence"], "classification_reason":classification["reason"], "needs_review":classification["needs_review"]}
         if source.parent == target_dir:
             plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"already_organised",**details})
         elif target.exists():
@@ -1012,7 +1013,7 @@ function structurePayload(){return {root_id:Number(document.getElementById("stru
 document.getElementById("previewStructure").onclick=async()=>{try{const d=await api("/api/structure/preview",{method:"POST",body:JSON.stringify(structurePayload())});document.getElementById("structurePreview").innerHTML='<strong>'+d.to_create+' folders to create</strong><pre style="white-space:pre-wrap">'+d.folders.map(x=>(x.exists?'[EXISTS] ':'[NEW] ')+esc(x.path)).join('\\n')+'</pre>'}catch(e){alert(e.message)}};
 document.getElementById("applyStructure").onclick=async()=>{try{const p=structurePayload(),d=await api("/api/structure/preview",{method:"POST",body:JSON.stringify(p)});if(!confirm("Create "+d.to_create+" folders under "+d.root+"?"))return;const r=await api("/api/structure/apply",{method:"POST",body:JSON.stringify(p)});alert("Created "+r.created_count+" folders. Existing folders preserved.")}catch(e){alert(e.message)}};
 function organisePayload(){return {root_id:Number(document.getElementById("organiseRoot").value),file_ids:[]}}
-document.getElementById("previewOrganise").onclick=async()=>{try{const d=await api("/api/organise/preview",{method:"POST",body:JSON.stringify(organisePayload())});document.getElementById("organisePreview").innerHTML='<strong>'+d.ready+' files ready to move</strong> · '+d.already_organised+' already organised · '+d.conflicts+' conflicts · '+d.skipped+' skipped<pre style="white-space:pre-wrap;max-height:360px;overflow:auto">'+d.items.slice(0,300).map(x=>'['+x.status.toUpperCase()+'] '+esc(x.source)+(x.destination?' → '+esc(x.destination):'')+(x.title?'\\n  Title: '+esc(x.title):'')+(x.author?' · Author: '+esc(x.author):'')+(x.language?' · Language: '+esc(x.language):'')+(x.ai_used?' · AI metadata':'')+(x.suggested_name?'\\n  Suggested filename (not applied): '+esc(x.suggested_name):'')+(x.reason?' · '+esc(x.reason):'')).join('\\n')+'</pre>'}catch(e){alert(e.message)}};
+document.getElementById("previewOrganise").onclick=async()=>{try{const d=await api("/api/organise/preview",{method:"POST",body:JSON.stringify(organisePayload())});document.getElementById("organisePreview").innerHTML='<strong>'+d.ready+' files ready to move</strong> · '+d.already_organised+' already organised · '+d.conflicts+' conflicts · '+d.skipped+' skipped<pre style="white-space:pre-wrap;max-height:360px;overflow:auto">'+d.items.slice(0,300).map(x=>'['+x.status.toUpperCase()+'] '+esc(x.source)+(x.destination?' → '+esc(x.destination):'')+(x.title?'\\n  Title: '+esc(x.title):'')+(x.author?' · Author: '+esc(x.author):'')+(x.language?' · Language: '+esc(x.language):'')+(x.ai_used?' · AI metadata':'')+' · Confidence '+Math.round((x.classification_confidence||0)*100)+'% '+(x.needs_review?'[REVIEW]':'')+(x.classification_reason?'\n  '+esc(x.classification_reason):'')+(x.suggested_name?'\\n  Suggested filename (not applied): '+esc(x.suggested_name):'')+(x.reason?' · '+esc(x.reason):'')).join('\\n')+'</pre>'}catch(e){alert(e.message)}};
 document.getElementById("applyOrganise").onclick=async()=>{try{const p=organisePayload(),d=await api("/api/organise/preview",{method:"POST",body:JSON.stringify(p)});if(!d.ready)return alert("There are no files ready to move.");if(!confirm("Move "+d.ready+" files into category folders under "+d.root+"? Existing destination files will not be overwritten."))return;const r=await api("/api/organise/apply",{method:"POST",body:JSON.stringify(p)});alert("Moved "+r.moved_count+" files. You can review operation history and undo individual moves.");await load();await searchFiles()}catch(e){alert(e.message)}};
 document.getElementById("showOrganiseHistory").onclick=async()=>{try{const d=await api("/api/organise/history?root_id="+Number(document.getElementById("organiseRoot").value));document.getElementById("organisePreview").innerHTML=d.length?d.map(x=>'<div class="item">'+esc(x.name)+' · '+esc(x.status)+'<div class="muted">'+esc(x.source_path)+' → '+esc(x.destination_path)+'</div>'+(x.status==="moved"&&!x.undone_at?'<button class="secondary" onclick="undoOrganisation('+x.id+')">Undo move</button>':'')+'</div>').join(""):'No organisation operations yet.'}catch(e){alert(e.message)}};
 async function undoOrganisation(id){if(!confirm("Restore this file to its original location? No existing file will be overwritten."))return;try{const d=await api("/api/organise/undo/"+id,{method:"POST"});alert("Restored to "+d.restored_to);document.getElementById("showOrganiseHistory").click()}catch(e){alert(e.message)}}
