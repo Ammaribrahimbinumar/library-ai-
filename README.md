@@ -1,6 +1,6 @@
 # LibraryAI
 
-## Download LibraryAI v0.1.3
+## Download latest published release (v0.1.2)
 
 The first public release is available. Choose your platform below.
 
@@ -12,7 +12,7 @@ The first public release is available. Choose your platform below.
 
 [Browse all releases and release notes](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
 
-> **Release notes:** v0.1.3 will be published after CI passes. Windows setup is unsigned; macOS is unsigned and not notarised. On Windows, the setup installer can download and install the local AI engine/model during installation (about 3.2 GB model; allow roughly 8 GB free and keep internet connected). This step is selected by default and can be skipped. On macOS/Linux, the local AI setup currently runs automatically on first launch. Once downloaded, local AI works offline. Read [installation notes](docs/INSTALLERS.md) and [first-run setup](docs/SETUP.md).
+> **Release notes:** The latest published installer is v0.1.2. The install-time Windows AI setup improvements described in this repository are committed to the main branch but are not included in that published installer yet. No new release has been created. Windows setup is unsigned; macOS is unsigned and not notarised. On Windows, the setup installer can download and install the local AI engine/model during installation (about 3.2 GB model; allow roughly 8 GB free and keep internet connected). This step is selected by default and can be skipped. On macOS/Linux, the local AI setup currently runs automatically on first launch. Once downloaded, local AI works offline. Read [installation notes](docs/INSTALLERS.md) and [first-run setup](docs/SETUP.md).
 
 ---
 
