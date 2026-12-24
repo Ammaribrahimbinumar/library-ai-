@@ -109,3 +109,28 @@ def test_ocr_processes_every_page_without_page_cap(tmp_path, monkeypatch):
     assert result['total_pages'] == 30
     assert result['truncated'] is False
     assert result['ocr_text'].count('recognised text') == 30
+
+def test_scan_hashes_duplicates_and_marks_removed_files_missing(tmp_path, monkeypatch):
+    from libraryai.scanner import scan_root
+    from libraryai.db import connect
+    monkeypatch.setenv('LIBRARYAI_DATA_DIR', str(tmp_path / 'scan-data'))
+    library = tmp_path / 'scan-library'
+    library.mkdir()
+    first = library / 'first.txt'
+    second = library / 'second.txt'
+    first.write_text('same exact content', encoding='utf-8')
+    second.write_text('same exact content', encoding='utf-8')
+    with TestClient(app) as client:
+        collection = client.post('/api/collections', json={'name':'Scan test'}).json()
+        root = client.post('/api/roots', json={'collection_id':collection['id'],'path':str(library),'label':'scan test'}).json()
+        scan = scan_root(root['id'])
+        assert scan['status'] == 'completed' and scan['files_seen'] == 2
+        groups = client.get('/api/duplicates').json()
+        assert len(groups) == 1 and groups[0]['copies'] == 2
+        second.unlink()
+        scan_root(root['id'])
+        groups = client.get('/api/duplicates').json()
+        assert groups == []
+        with connect() as db:
+            missing = db.execute('SELECT scan_status FROM files WHERE path=?', (str(second),)).fetchone()
+        assert missing['scan_status'] == 'missing'
