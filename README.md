@@ -151,7 +151,7 @@ Implemented foundation: dashboard, SQLite schema, collection/root registration, 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+No license has been selected yet. The repository owner should choose and add a license before redistributing LibraryAI.
 
 
 ## Background scanning and drive status
