@@ -52,8 +52,10 @@ def setup_status() -> dict:
         result = dict(_state)
     from .ollama import ollama_status
     status = ollama_status()
+    compatible = bool(status.get("available") and _api_version(status.get("url", "")) >= MIN_OLLAMA_VERSION)
     result["ollama"] = status
-    result["model_ready"] = bool(status.get("available") and MODEL in status.get("models", []))
+    result["runtime_compatible"] = compatible
+    result["model_ready"] = bool(compatible and MODEL in status.get("models", []))
     result["recommended_model"] = MODEL
     result["runtime_managed"] = bool(result.get("runtime_source") == "managed")
     return result
@@ -111,6 +113,46 @@ def _safe_target(root: Path, member_name: str) -> Path:
     return target
 
 
+def _extract_tar_members(tf, destination: Path) -> None:
+    root = destination.resolve()
+    for member in tf:
+        target = _safe_target(destination, member.name)
+        if member.isdir():
+            target.mkdir(parents=True, exist_ok=True)
+        elif member.isfile():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source = tf.extractfile(member)
+            if source:
+                with source, target.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+            try:
+                target.chmod(member.mode & 0o755)
+            except OSError:
+                pass
+        elif member.issym():
+            link = Path(member.linkname)
+            if link.is_absolute():
+                raise RuntimeError("The AI runtime archive contains an absolute symbolic link.")
+            resolved_link = (target.parent / link).resolve()
+            if root not in resolved_link.parents and resolved_link != root:
+                raise RuntimeError("The AI runtime archive contains an unsafe symbolic link.")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                try:
+                    os.symlink(member.linkname, target)
+                except (OSError, NotImplementedError):
+                    pass
+        elif member.islnk():
+            link_target = _safe_target(destination, member.linkname)
+            if link_target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if not target.exists():
+                    try:
+                        os.link(link_target, target)
+                    except OSError:
+                        shutil.copy2(link_target, target)
+
+
 def _extract_archive(archive: Path, kind: str, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     if kind == "zip":
@@ -125,20 +167,7 @@ def _extract_archive(archive: Path, kind: str, destination: Path) -> None:
                     shutil.copyfileobj(source, output)
     elif kind == "tgz":
         with tarfile.open(archive, "r:gz") as tf:
-            for member in tf.getmembers():
-                target = _safe_target(destination, member.name)
-                if member.isdir():
-                    target.mkdir(parents=True, exist_ok=True)
-                elif member.isfile():
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    source = tf.extractfile(member)
-                    if source:
-                        with source, target.open("wb") as output:
-                            shutil.copyfileobj(source, output)
-                        try:
-                            target.chmod(member.mode & 0o755)
-                        except OSError:
-                            pass
+            _extract_tar_members(tf, destination)
     elif kind == "zst":
         try:
             import zstandard
@@ -146,20 +175,7 @@ def _extract_archive(archive: Path, kind: str, destination: Path) -> None:
             raise RuntimeError("The zstandard package is required to unpack the Linux AI runtime. Reinstall LibraryAI.") from exc
         with archive.open("rb") as raw, zstandard.ZstdDecompressor().stream_reader(raw) as reader:
             with tarfile.open(fileobj=reader, mode="r|") as tf:
-                for member in tf:
-                    target = _safe_target(destination, member.name)
-                    if member.isdir():
-                        target.mkdir(parents=True, exist_ok=True)
-                    elif member.isfile():
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        source = tf.extractfile(member)
-                        if source:
-                            with source, target.open("wb") as output:
-                                shutil.copyfileobj(source, output)
-                        try:
-                            target.chmod(member.mode & 0o755)
-                        except OSError:
-                            pass
+                _extract_tar_members(tf, destination)
     else:
         raise RuntimeError("Unknown AI runtime archive format.")
 
