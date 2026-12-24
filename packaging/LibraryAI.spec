@@ -2,7 +2,8 @@
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 fitz_datas, fitz_binaries, fitz_hidden = collect_all("fitz")
-hidden = fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
+hidden = (fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
+          + collect_submodules("libraryai"))
 
 a = Analysis(
     ["run_libraryai.py"],
