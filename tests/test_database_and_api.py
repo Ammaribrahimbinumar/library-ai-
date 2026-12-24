@@ -19,3 +19,18 @@ def test_health_and_collection_api(tmp_path, monkeypatch):
         response = client.post('/api/collections', json={'name':'Test library','description':'CI'})
         assert response.status_code == 200
         assert any(x['name']=='Test library' for x in client.get('/api/collections').json())
+
+def test_backup_restore_keeps_safety_copy(tmp_path, monkeypatch):
+    monkeypatch.setenv('LIBRARYAI_DATA_DIR', str(tmp_path / 'restore-data'))
+    with TestClient(app) as client:
+        first = client.post('/api/collections', json={'name':'Original'})
+        assert first.status_code == 200
+        backup = client.post('/api/backup/database')
+        assert backup.status_code == 200
+        filename = backup.json()['filename']
+        client.post('/api/collections', json={'name':'Temporary'})
+        restored = client.post('/api/backup/restore', params={'filename':filename})
+        assert restored.status_code == 200
+        names = {x['name'] for x in client.get('/api/collections').json()}
+        assert names == {'Original'}
+        assert restored.json()['safety_backup']
