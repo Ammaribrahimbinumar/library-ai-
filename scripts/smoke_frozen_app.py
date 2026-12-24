@@ -25,6 +25,7 @@ def main() -> int:
         env["LIBRARYAI_HOST"] = "127.0.0.1"
         env["LIBRARYAI_PORT"] = str(port)
         env["LIBRARYAI_DATA_DIR"] = data
+        env["LIBRARYAI_OPEN_BROWSER"] = "0"
         process = subprocess.Popen([str(executable)], cwd=str(executable.parent),
                                    env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True)
