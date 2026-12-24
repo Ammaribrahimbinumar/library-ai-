@@ -8,11 +8,11 @@ Run `build_windows.bat`. The application is created in `dist/LibraryAI/`; launch
 
 ## macOS
 
-Run `sh build_unix.sh` on the Mac. The output is `dist/LibraryAI.app`. Open it like any other Mac application. The current bundle is unsigned and not notarised, so macOS Gatekeeper may require the user to approve it. The build is for the architecture of the Mac runner/machine used to build it; separate Intel and Apple Silicon builds may be required.
+Run `sh build_macos.sh` on the Mac (or `sh build_unix.sh`). The output is `dist/LibraryAI.app`. Open it like any other Mac application. The current bundle is unsigned and not notarised, so macOS Gatekeeper may require the user to approve it. The build is for the architecture of the Mac runner/machine used to build it; separate Intel and Apple Silicon builds may be required.
 
 ## Linux
 
-Run `sh build_unix.sh` on the target Linux distribution. The executable is `dist/LibraryAI/LibraryAI`; keep the full directory together. Launch it from a file manager or terminal. The portable build targets the Linux distribution and CPU architecture on which it was built; native DEB/RPM packages and AppImage are not yet provided.
+Run `sh build_linux.sh` on the target Linux distribution (or `sh build_unix.sh`). The executable is `dist/LibraryAI/LibraryAI`; keep the full directory together. Launch it from a file manager or terminal. The portable build targets the Linux distribution and CPU architecture on which it was built; native DEB/RPM packages and AppImage are not yet provided.
 
 ## Download prebuilt builds
 
