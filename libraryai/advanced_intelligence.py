@@ -608,7 +608,7 @@ def remap_registered_root(root_id: int, new_path: str, confirm: bool = False):
         raise HTTPException(status_code=400, detail="Explicit confirmation is required. This changes catalogue paths only; it does not copy or move files.")
     with connect() as db:
         root = db.execute("SELECT path,label FROM roots WHERE id=?", (root_id,)).fetchone()
-        other = db.execute("SELECT id FROM roots WHERE path=? AND id<>?", (new_path, root_id)).fetchone()
+        other_roots = db.execute("SELECT id,path FROM roots WHERE id<>?", (root_id,)).fetchall()
         files = db.execute("SELECT id,path,scan_status FROM files WHERE root_id=?", (root_id,)).fetchall()
         operations = db.execute("SELECT id,source_path,destination_path FROM organisation_operations WHERE root_id=?", (root_id,)).fetchall()
         active = db.execute("SELECT id FROM scan_jobs WHERE root_id=? AND status IN ('queued','running','paused') LIMIT 1", (root_id,)).fetchone()
@@ -619,7 +619,7 @@ def remap_registered_root(root_id: int, new_path: str, confirm: bool = False):
     target_root = Path(new_path).expanduser().resolve()
     if not target_root.is_dir():
         raise HTTPException(status_code=400, detail="The new drive/folder must already exist")
-    if other:
+    if any(Path(item["path"]).expanduser().resolve() == target_root for item in other_roots):
         raise HTTPException(status_code=409, detail="That path is already registered as another root")
     old_root = Path(root["path"]).expanduser().resolve()
     if target_root == old_root:
