@@ -20,12 +20,12 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
 - Provide storage analytics by drive/category/extension, largest-file reports, a review queue and an audit log.
 - Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.
-- Batch-index image fingerprints and find visually similar image groups across registered roots.
+- Batch-index rotation- and centre-crop-aware image fingerprints and find visually similar image groups across registered roots.
 - Compare inspected audio/video duration and stream metadata to surface possible media duplicates for review.
-- Record best-effort drive identity and capacity, flag changed volume identifiers, and detect reconnects without silently remapping drives.
-- Run static executable/script risk triage without executing files.
-- Export the catalogue and create consistent local SQLite backups.
-- Use a first-run setup status endpoint and Windows launch/build scripts.
+- Record Windows volume serial numbers where available (or OS device IDs on macOS/Linux), track capacity, flag changed identities, and detect reconnects without silently remapping drives.
+- Run static executable/script risk triage without executing files, with optional user-triggered local ClamAV scanning (no auto-quarantine or deletion).
+- Export the catalogue, create consistent local SQLite backups, schedule integrity-checked backups to a different registered physical drive, and restore local/off-drive backups with a pre-restore safety copy.
+- Use a first-run setup status endpoint and Windows/macOS/Linux build scripts.
 
 ## Cross-platform software and OS identification
 
@@ -189,3 +189,14 @@ See [advanced feature documentation](docs/ADVANCED_FEATURES.md) and [first-run s
 ### Windows launch and build
 
 Double-click `start_libraryai.bat` to create/use the local virtual environment, install requirements and launch LibraryAI. To create an initial PyInstaller onedir build, run `build_windows.bat`. This is not a signed installer and still needs Windows smoke testing. Native macOS/Linux packaged builds are not yet provided.
+
+
+## Latest development additions
+
+- Organisation preview now includes evidence-based confidence, matched topic signals and a manual-review indicator. AI confidence is combined with file metadata and extracted text; uncertain classifications remain reviewable.
+- Perceptual image matching now compares original, rotated and centre-cropped variants to improve near-duplicate matching.
+- MSIX/APPX manifests and Java archive manifests are read safely without installing or executing packages.
+- Windows drive identity uses the volume serial number where Windows exposes it; macOS/Linux use OS device identifiers.
+- Scheduled off-device database backups can target a registered external drive, check integrity, and retain a configurable number of copies. Local and external restore flows validate the database and create a pre-restore safety copy.
+- Optional local ClamAV scanning can be launched for an individual file. LibraryAI never auto-quarantines or deletes detections.
+- A macOS/Linux PyInstaller build script is provided. Native installers, code signing and target-platform validation remain outstanding.
