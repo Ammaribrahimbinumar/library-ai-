@@ -34,3 +34,32 @@ def test_backup_restore_keeps_safety_copy(tmp_path, monkeypatch):
         names = {x['name'] for x in client.get('/api/collections').json()}
         assert names == {'Original'}
         assert restored.json()['safety_backup']
+
+def test_safe_rename_undo_and_empty_directory_guard(tmp_path, monkeypatch):
+    monkeypatch.setenv('LIBRARYAI_DATA_DIR', str(tmp_path / 'file-ops-data'))
+    library = tmp_path / 'library'
+    library.mkdir()
+    source = library / 'original.txt'
+    source.write_text('keep this data', encoding='utf-8')
+    with TestClient(app) as client:
+        collection = client.post('/api/collections', json={'name':'File operations'}).json()
+        root = client.post('/api/roots', json={'collection_id':collection['id'],'path':str(library),'label':'test'}).json()
+        with __import__('libraryai.db', fromlist=['connect']).connect() as db:
+            cursor = db.execute("INSERT INTO files(root_id,path,name,extension,size_bytes,category,scan_status) VALUES (?,?,?,?,?,?,?)",
+                (root['id'],str(source),source.name,'.txt',source.stat().st_size,'other','indexed'))
+            file_id = cursor.lastrowid
+        renamed = client.post(f'/api/files/{file_id}/rename', params={'new_name':'renamed.txt'})
+        assert renamed.status_code == 200
+        assert not source.exists() and (library / 'renamed.txt').is_file()
+        history = client.get('/api/organise/history', params={'root_id':root['id']}).json()
+        operation_id = history[0]['id']
+        undone = client.post(f'/api/organise/undo/{operation_id}')
+        assert undone.status_code == 200
+        assert source.read_text(encoding='utf-8') == 'keep this data'
+        made = client.post('/api/directories', json={'root_id':root['id'],'relative_path':'safe-folder'})
+        assert made.status_code == 200
+        child = library / 'safe-folder' / 'do-not-delete.txt'
+        child.write_text('preserve', encoding='utf-8')
+        refused = client.delete('/api/directories', params={'root_id':root['id'],'relative_path':'safe-folder'})
+        assert refused.status_code == 409
+        assert child.read_text(encoding='utf-8') == 'preserve'
