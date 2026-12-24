@@ -24,7 +24,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Compare inspected audio/video duration and stream metadata to surface possible media duplicates for review.
 - Record Windows volume serial numbers where available (or OS device IDs on macOS/Linux), track capacity, flag changed identities, and detect reconnects without silently remapping drives.
 - Run static executable/script risk triage without executing files, with optional user-triggered local ClamAV scanning (no auto-quarantine or deletion).
-- Export the catalogue, create consistent local SQLite backups, schedule integrity-checked backups to a different registered physical drive, and restore local/off-drive backups with a pre-restore safety copy.
+- Export the catalogue, create consistent local SQLite backups, schedule integrity-checked backups to a different registered volume, and restore local/off-drive backups with a pre-restore safety copy.
 - Use a first-run setup status endpoint and Windows/macOS/Linux build scripts.
 
 ## Cross-platform software and OS identification
