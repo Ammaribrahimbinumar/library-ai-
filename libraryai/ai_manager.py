@@ -181,6 +181,49 @@ def _extract_archive(archive: Path, kind: str, destination: Path) -> None:
         raise RuntimeError("Unknown AI runtime archive format.")
 
 
+def _bundled_ai_root() -> Path | None:
+    """Locate the read-only AI payload shipped inside an offline edition."""
+    candidates: list[Path] = []
+    frozen_root = getattr(sys, "_MEIPASS", None)
+    if frozen_root:
+        candidates.append(Path(frozen_root) / "bundled-ai")
+    executable_dir = Path(sys.executable).resolve().parent
+    candidates.extend([
+        executable_dir / "bundled-ai",
+        executable_dir.parent / "Resources" / "bundled-ai",
+        executable_dir.parent / "Frameworks" / "bundled-ai",
+    ])
+    for candidate in candidates:
+        if (candidate / "runtime").is_dir() and (candidate / "models" / "manifests").is_dir():
+            return candidate
+    return None
+
+
+def _install_bundled_payload() -> Path | None:
+    """Copy bundled runtime/model to writable per-user storage; never needs network."""
+    bundle = _bundled_ai_root()
+    if bundle is None:
+        return None
+    runtime_dir = data_directory() / "ai-runtime" / "current"
+    model_dir = data_directory() / "ai-models"
+    runtime_dir.parent.mkdir(parents=True, exist_ok=True)
+    if not runtime_dir.exists() or not any(runtime_dir.rglob("ollama*")):
+        if runtime_dir.exists():
+            shutil.rmtree(runtime_dir)
+        shutil.copytree(bundle / "runtime", runtime_dir)
+    if not (model_dir / "manifests").is_dir():
+        if model_dir.exists():
+            shutil.rmtree(model_dir)
+        shutil.copytree(bundle / "models", model_dir)
+    binary_name = "ollama.exe" if sys.platform == "win32" else "ollama"
+    binary = next((p for p in runtime_dir.rglob(binary_name) if p.is_file()), None)
+    if binary is None:
+        raise RuntimeError("The offline AI package is missing its Ollama executable.")
+    if sys.platform != "win32":
+        binary.chmod(binary.stat().st_mode | 0o111)
+    return binary
+
+
 def _download_runtime() -> Path:
     asset_name, kind = _platform_asset()
     _set(status="downloading_runtime", stage="Downloading local AI engine",
@@ -314,9 +357,16 @@ def _setup_worker() -> None:
         else:
             _set(status="preparing_runtime", stage="Preparing local AI engine",
                  message="A compatible local AI engine was not found. LibraryAI is preparing its private runtime.")
-            runtime = _download_runtime()
-            url = _start_managed_runtime(runtime)
-            source = "managed"
+            runtime = _install_bundled_payload()
+            if runtime is not None:
+                _set(status="preparing_runtime", stage="Preparing included AI",
+                     message="Copying the included local AI engine and model into your user data folder. No internet download is required.")
+                url = _start_managed_runtime(runtime)
+                source = "bundled"
+            else:
+                runtime = _download_runtime()
+                url = _start_managed_runtime(runtime)
+                source = "managed"
         ollama_module.DEFAULT_URL = url
         os.environ["LIBRARYAI_OLLAMA_URL"] = url
         os.environ["LIBRARYAI_OLLAMA_MODEL"] = MODEL
