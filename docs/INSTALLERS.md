@@ -10,11 +10,11 @@ The latest published release is **v0.1.3**. The README contains direct links usi
 
 ## Install
 
-- **Windows:** run the setup EXE. The installer is unsigned, so Windows SmartScreen may warn. Portable users must extract the complete ZIP folder before running `LibraryAI.exe`.
-- **macOS:** open the DMG and move the app to Applications. The app is unsigned and not notarised; Gatekeeper may block it. Do not bypass platform security unless you trust the release source.
-- **Debian/Ubuntu:** install with the package manager or `sudo apt install ./LibraryAI-Linux.deb`. The portable TAR.GZ contains the complete executable folder.
+- **Windows:** run the setup EXE. The installer includes a separate AI setup helper and, by default, downloads the official Ollama runtime and Qwen2.5-VL 3B model before the installation wizard finishes. This is a large one-time download (about 3.2 GB model; allow roughly 8 GB free). The AI setup task can be unchecked. The installer is unsigned, so Windows SmartScreen may warn. Portable users must extract the complete ZIP folder before running `LibraryAI.exe`; portable installs retain first-launch AI setup.
+- **macOS:** open the DMG and move the app to Applications. The app is unsigned and not notarised; Gatekeeper may block it. Do not bypass platform security unless you trust the release source. AI runtime/model setup currently runs on first launch, not during DMG copying.
+- **Debian/Ubuntu:** install with the package manager or `sudo apt install ./LibraryAI-Linux.deb`. The portable TAR.GZ contains the complete executable folder. AI runtime/model setup currently runs on first launch, not during DEB installation.
 
-The packaged app launches a local web dashboard in the browser at `http://127.0.0.1:8000`; it is not yet a separate native WebView window. The server binds to localhost.
+LibraryAI is an installed desktop program, not a hosted website. It starts a local server bound to `127.0.0.1` and opens its dashboard in the default browser at `http://127.0.0.1:8000`. Keep the program running while using the dashboard.
 
 ## First launch and AI setup
 
