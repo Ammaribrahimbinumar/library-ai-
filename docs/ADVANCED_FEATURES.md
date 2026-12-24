@@ -12,6 +12,11 @@ The storage report groups indexed bytes and file counts by registered root, cate
 ## Review queue
 The review queue surfaces missing/error files, unknown/other categories, PDFs without extracted metadata and document/OCR errors. It is a triage queue, not an AI claim that the file is unsafe or unidentifiable.
 
+## Image OCR and visual similarity
+- File Explorer can run local Tesseract OCR on images and circuit diagrams, storing searchable text, word confidence, bounding boxes and line layout in the local database.
+- Saved OCR text is included in catalogue search and supplied as a cautious additional clue to the local vision model during image/circuit identification.
+- Image OCR supports the same English, Urdu and Arabic Tesseract language packs as PDF OCR.
+
 ## Visual similarity
 Batch fingerprinting generates lightweight perceptual hashes for supported images. Similar-image groups compare already-indexed images. Perceptual matching can miss rotated/cropped versions and can produce false positives. Circuit interpretation still requires a locally installed vision-capable Ollama model and is deliberately user-triggered. For audio/video, metadata similarity compares duration and stream/codec signatures among files already inspected with FFprobe; it is only a candidate signal and cannot establish that two media files contain the same content.
 
