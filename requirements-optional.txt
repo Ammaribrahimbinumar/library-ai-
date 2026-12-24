@@ -1,0 +1,5 @@
+# Optional Python readers. System tools are documented in docs/ADVANCED_FEATURES.md.
+pefile>=2023.2.7
+rpmfile>=1.0.3
+py7zr>=0.22
+rarfile>=4.2
