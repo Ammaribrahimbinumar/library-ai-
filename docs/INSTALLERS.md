@@ -14,7 +14,7 @@ Direct links use GitHub's `releases/latest/download/<asset-name>` route. They au
 
 ## Publish a release
 
-Push a version tag such as `v0.2.0`. The **Native desktop releases** workflow builds and smoke-tests each OS, packages the installer and portable version, and attaches the files to a GitHub Release. The workflow's manual run creates build artifacts but does not publish a versioned release.
+Push a version tag such as `v0.2.0`, or open **Actions → Native desktop releases → Run workflow** and enter a version such as `v0.2.0`. Both routes build and smoke-test each OS, package the installer and portable version, and attach all packages to a GitHub Release. The manual workflow creates the release tag if it does not already exist.
 
 ## Installation notes
 
