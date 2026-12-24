@@ -9,7 +9,7 @@ PKG_ROOT="$(mktemp -d)"
 trap 'rm -rf "$PKG_ROOT"' EXIT
 
 APP_DIR="$PKG_ROOT/opt/libraryai"
-mkdir -p "$APP_DIR" "$PKG_ROOT/usr/bin" "$PKG_ROOT/usr/share/applications"
+mkdir -p "$APP_DIR" "$PKG_ROOT/usr/bin" "$PKG_ROOT/usr/share/applications" "$PKG_ROOT/usr/share/icons/hicolor/512x512/apps"
 cp -a "$ROOT_DIR/dist/LibraryAI/." "$APP_DIR/"
 
 cat > "$PKG_ROOT/usr/bin/libraryai" <<'LAUNCHER'
@@ -19,6 +19,7 @@ LAUNCHER
 chmod 755 "$PKG_ROOT/usr/bin/libraryai"
 
 install -m 644 "$ROOT_DIR/packaging/linux/libraryai.desktop" "$PKG_ROOT/usr/share/applications/libraryai.desktop"
+install -m 644 "$ROOT_DIR/assets/libraryai.png" "$PKG_ROOT/usr/share/icons/hicolor/512x512/apps/libraryai.png"
 
 mkdir -p "$PKG_ROOT/DEBIAN"
 cat > "$PKG_ROOT/DEBIAN/control" <<CONTROL
