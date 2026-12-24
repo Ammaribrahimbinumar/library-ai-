@@ -213,3 +213,29 @@ def test_changed_drive_identity_requires_explicit_acknowledgement(tmp_path, monk
         identities = client.get('/api/drives/identities').json()
         assert identities[0]['identity_changed'] == 0
         assert identities[0]['device_id'] == 'device-B'
+
+def test_root_remap_updates_catalogue_paths_without_moving_files(tmp_path, monkeypatch):
+    from libraryai.db import connect
+    from libraryai.scanner import scan_root
+    monkeypatch.setenv('LIBRARYAI_DATA_DIR', str(tmp_path / 'remap-data'))
+    old_root = tmp_path / 'old-drive' / 'Library'
+    new_root = tmp_path / 'new-drive' / 'Library'
+    old_root.mkdir(parents=True)
+    new_root.mkdir(parents=True)
+    (old_root / 'book.pdf').write_bytes(b'old source remains')
+    (new_root / 'book.pdf').write_bytes(b'copied file already here')
+    with TestClient(app) as client:
+        collection = client.post('/api/collections', json={'name':'Remap test'}).json()
+        root = client.post('/api/roots', json={'collection_id':collection['id'],'path':str(old_root),'label':'Remappable library'}).json()
+        scan_root(root['id'])
+        refused = client.post(f'/api/roots/{root["id"]}/remap', params={'new_path':str(new_root)})
+        assert refused.status_code == 400
+        remapped = client.post(f'/api/roots/{root["id"]}/remap', params={'new_path':str(new_root),'confirm':'true'})
+        assert remapped.status_code == 200
+        assert remapped.json()['files_present_at_new_path'] == 1
+        with connect() as db:
+            saved_root = db.execute('SELECT path FROM roots WHERE id=?',(root['id'],)).fetchone()
+            saved_file = db.execute('SELECT path FROM files WHERE root_id=?',(root['id'],)).fetchone()
+        assert saved_root['path'] == str(new_root.resolve())
+        assert saved_file['path'] == str((new_root / 'book.pdf').resolve())
+        assert (old_root / 'book.pdf').is_file() and (new_root / 'book.pdf').is_file()
