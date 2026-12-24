@@ -881,7 +881,7 @@ def preview_organisation(payload: OrganiseInput):
                    "suggested_name":proposed_name if proposed_name != source.name else "",
                    "rename_will_apply":bool(payload.rename_suggested and proposed_name != source.name),
                    "ai_used":bool(ai_suggestion), "classification_confidence":classification["confidence"], "classification_reason":classification["reason"], "needs_review":classification["needs_review"]}
-        if source.parent == target_dir:
+        if source.parent == target_dir and target == source:
             plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"already_organised",**details})
         elif target.exists():
             plan.append({"file_id":row["id"],"source":str(source),"destination":str(target),"status":"conflict","reason":"A file with this name already exists at the destination",**details})
