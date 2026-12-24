@@ -1053,9 +1053,9 @@ async function analyzePdf(id){
  if(!confirm("Read PDF metadata and extract a short text sample? The original PDF will not be changed."))return;
  try{
   const d=await api("/api/files/"+id+"/analyze-pdf",{method:"POST"});
-  alert("PDF analysis complete\nTitle: "+(d.title||"Not embedded")+
-   "\nAuthor: "+(d.author||"Not embedded")+"\nPages: "+d.page_count+
-   "\nLanguage hint: "+d.language_hint);
+  alert("PDF analysis complete\\nTitle: "+(d.title||"Not embedded")+
+   "\\nAuthor: "+(d.author||"Not embedded")+"\\nPages: "+d.page_count+
+   "\\nLanguage hint: "+d.language_hint);
  }catch(e){alert(e.message)}
 }
 
@@ -1156,14 +1156,14 @@ async function scanWithClamAV(id){
  try{const status=await api("/api/security/antivirus/status");if(!status.available)return alert("ClamAV is not installed or not on PATH. Install it and update signatures first.");
  if(!confirm("Scan this file with local ClamAV? LibraryAI will not quarantine or delete anything."))return;
  const d=await api("/api/security/scan-file/"+id,{method:"POST"});
- alert("ClamAV result: "+d.status+"\n"+d.output+"\n\nNo file was modified.");
+ alert("ClamAV result: "+d.status+"\\n"+d.output+"\\n\nNo file was modified.");
  }catch(e){alert(e.message)}
 }
 async function renameFile(id){
  const next=prompt("Enter a new filename (no folders). The original extension is kept if omitted.");
  if(next===null||!next.trim())return;
  if(!confirm("Rename this file to "+next.trim()+"? The operation will be recorded and can be undone from operation history."))return;
- try{const d=await api("/api/files/"+id+"/rename?new_name="+encodeURIComponent(next.trim()),{method:"POST"});alert(d.message+"\n"+(d.to||d.path||""));await searchFiles()}catch(e){alert(e.message)}
+ try{const d=await api("/api/files/"+id+"/rename?new_name="+encodeURIComponent(next.trim()),{method:"POST"});alert(d.message+"\\n"+(d.to||d.path||""));await searchFiles()}catch(e){alert(e.message)}
 }
 let fileOffset=0;
 async function searchFiles(){
@@ -1202,8 +1202,8 @@ document.getElementById("driveIdentity").onclick=async()=>{await advancedRequest
 document.getElementById("dbBackup").onclick=()=>advancedRequest("/api/backup/database",{method:"POST"});
 document.getElementById("scheduleBackup").onclick=async()=>{
  const roots=await api("/api/roots");if(!roots.length)return alert("Register your external backup drive first.");
- const list=roots.map(x=>x.id+": "+(x.label||x.path)).join("\n");
- const rootId=Number(prompt("Choose registered destination drive by ID:\n"+list,String(roots[0].id)));
+ const list=roots.map(x=>x.id+": "+(x.label||x.path)).join("\\n");
+ const rootId=Number(prompt("Choose registered destination drive by ID:\\n"+list,String(roots[0].id)));
  if(!roots.some(x=>x.id===rootId))return;
  const folder=prompt("Folder inside that drive for backups:","LibraryAI-Backups");if(folder===null)return;
  const hours=Number(prompt("Backup interval in hours:","24"));if(!Number.isFinite(hours)||hours<1)return;
@@ -1211,20 +1211,20 @@ document.getElementById("scheduleBackup").onclick=async()=>{
  try{const d=await api("/api/backup/schedule?root_id="+rootId+"&relative_path="+encodeURIComponent(folder)+"&interval_hours="+hours+"&retention="+keep+"&enabled=true",{method:"POST"});alert(d.message)}catch(e){alert(e.message)}
 };
 document.getElementById("backupStatus").onclick=async()=>{try{const s=await api("/api/backup/schedule"),b=await api("/api/backup/list");document.getElementById("advancedOutput").textContent=JSON.stringify({schedule:s,local_backups:b},null,2)}catch(e){alert(e.message)}};
-document.getElementById("restoreBackup").onclick=async()=>{try{const b=await api("/api/backup/list");if(!b.length)return alert("No local database backups found.");const names=b.map(x=>x.filename);const choice=prompt("Enter the exact backup filename to restore:\n"+names.join("\n"),names[0]);if(!choice||!names.includes(choice))return;if(!confirm("Restore "+choice+"? Current database will first be backed up automatically. Restart LibraryAI afterwards."))return;const d=await api("/api/backup/restore?filename="+encodeURIComponent(choice),{method:"POST"});alert(d.message+"\nSafety copy: "+(d.safety_backup||"not applicable"))}catch(e){alert(e.message)}};
+document.getElementById("restoreBackup").onclick=async()=>{try{const b=await api("/api/backup/list");if(!b.length)return alert("No local database backups found.");const names=b.map(x=>x.filename);const choice=prompt("Enter the exact backup filename to restore:\\n"+names.join("\\n"),names[0]);if(!choice||!names.includes(choice))return;if(!confirm("Restore "+choice+"? Current database will first be backed up automatically. Restart LibraryAI afterwards."))return;const d=await api("/api/backup/restore?filename="+encodeURIComponent(choice),{method:"POST"});alert(d.message+"\\nSafety copy: "+(d.safety_backup||"not applicable"))}catch(e){alert(e.message)}};
 
 document.getElementById("restoreExternalBackup").onclick=async()=>{try{
  const roots=await api("/api/roots");if(!roots.length)return alert("Register the external backup drive first.");
- const listing=roots.map(x=>x.id+": "+(x.label||x.path)).join("\n");
- const rootId=Number(prompt("Backup drive ID:\n"+listing,String(roots[0].id)));if(!roots.some(x=>x.id===rootId))return;
+ const listing=roots.map(x=>x.id+": "+(x.label||x.path)).join("\\n");
+ const rootId=Number(prompt("Backup drive ID:\\n"+listing,String(roots[0].id)));if(!roots.some(x=>x.id===rootId))return;
  const folder=prompt("Backup folder relative to that drive:","LibraryAI-Backups");if(folder===null)return;
  const backups=await api("/api/backup/list-external?root_id="+rootId+"&relative_path="+encodeURIComponent(folder));
  if(!backups.length)return alert("No scheduled backups found in that folder.");
- const names=backups.map(x=>x.filename),filename=prompt("Exact backup filename:\n"+names.join("\n"),names[0]);
+ const names=backups.map(x=>x.filename),filename=prompt("Exact backup filename:\\n"+names.join("\\n"),names[0]);
  if(!filename||!names.includes(filename))return;
  if(!confirm("Restore "+filename+"? A safety copy of your current database will be created first. Restart LibraryAI afterwards."))return;
  const d=await api("/api/backup/restore-external?root_id="+rootId+"&relative_path="+encodeURIComponent(folder)+"&filename="+encodeURIComponent(filename),{method:"POST"});
- alert(d.message+"\nSafety copy: "+(d.safety_backup||"not applicable"));
+ alert(d.message+"\\nSafety copy: "+(d.safety_backup||"not applicable"));
 }catch(e){alert(e.message)}};
 document.getElementById("catalogExport").onclick=()=>window.open("/api/backup/catalog.json","_blank");
 document.getElementById("auditLog").onclick=()=>advancedRequest("/api/audit-log");
