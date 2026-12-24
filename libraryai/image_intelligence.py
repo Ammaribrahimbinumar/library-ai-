@@ -10,7 +10,7 @@ SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", 
 
 def _difference_hash(image: Image.Image) -> str:
     image = image.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
-    pixels = list(image.getdata())
+    pixels = list(image.get_flattened_data())
     value = 0
     for y in range(8):
         for x in range(8):
@@ -42,7 +42,14 @@ def inspect_image(path: Path) -> dict:
 
 
 def hash_distance(first: str, second: str) -> int:
+    """Return Hamming distance for two 64-bit hexadecimal hashes."""
     try:
+        if not isinstance(first, str) or not isinstance(second, str):
+            return 64
+        if len(first) != 16 or len(second) != 16:
+            return 64
+        if any(ch not in "0123456789abcdefABCDEF" for ch in first + second):
+            return 64
         return (int(first, 16) ^ int(second, 16)).bit_count()
     except (TypeError, ValueError):
         return 64
