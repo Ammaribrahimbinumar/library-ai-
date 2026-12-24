@@ -1,5 +1,8 @@
 # Advanced LibraryAI features
 
+## Exact duplicate review and semantic circuit matching
+Exact SHA-256 duplicate groups can be marked reviewed with an optional keep-file decision and note. Decisions are saved in the catalogue; files are never automatically removed. Semantic circuit matching compares saved local-AI circuit names, types and visible component lists. It only works after images have been analysed with a vision-capable local model, and matches must be checked against the original diagrams.
+
 ## Document similarity and duplicate books
 Run Index document fingerprints after extracting PDF text or running OCR. This indexes only text already saved in the local database; it does not reopen PDFs or run OCR. Find similar books/documents compares normalized text and five-token shingles. It can surface exact normalized-text matches and near-identical content even when filenames or PDF bytes differ. Same-title/author matches are also surfaced for review. Similarity is not proof of duplication: editions, translations, revised printings and different scans must be checked manually.
 
