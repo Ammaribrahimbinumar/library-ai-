@@ -65,3 +65,92 @@ def test_tgz_runtime_extraction(tmp_path):
     destination = tmp_path / "runtime"
     ai_manager._extract_archive(archive, "tgz", destination)
     assert (destination / "bin" / "ollama").read_text() == "binary"
+
+
+def test_ai_plan_filters_unknown_paths_and_asks_questions(monkeypatch):
+    from libraryai import library_assistant
+
+    candidate = str(Path.home().resolve())
+    monkeypatch.setattr(library_assistant, "discover_candidates", lambda: [
+        {"path": candidate, "name": "home", "drive": "/", "kind": "folder"}
+    ])
+    monkeypatch.setattr(library_assistant, "default_model", lambda: "test-model")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps({"response": json.dumps({
+                "message": "Which library belongs to your family?",
+                "questions": ["Who owns this folder?"],
+                "selections": [{"path": candidate, "collection_name": "Family"},
+                               {"path": "/not-a-real-path", "collection_name": "Fake"}]
+            })}).encode()
+
+    import json
+    monkeypatch.setattr(library_assistant.urllib.request, "urlopen", lambda *args, **kwargs: FakeResponse())
+    result = library_assistant.make_plan("Organise my drives")
+    assert result["questions"] == ["Who owns this folder?"]
+    assert result["selections"] == []
+
+
+def test_ai_plan_only_returns_discovered_paths(monkeypatch):
+    from libraryai import library_assistant
+    candidate = str(Path.home().resolve())
+    monkeypatch.setattr(library_assistant, "discover_candidates", lambda: [
+        {"path": candidate, "name": "home", "drive": "/", "kind": "folder"}
+    ])
+    monkeypatch.setattr(library_assistant, "default_model", lambda: "test-model")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps({"response": json.dumps({
+                "message": "Here is your plan.",
+                "questions": [],
+                "selections": [
+                    {"path": candidate, "collection_name": "Personal", "label": "My files"},
+                    {"path": "/not-a-real-path", "collection_name": "Fake"}
+                ]
+            })}).encode()
+
+    import json
+    monkeypatch.setattr(library_assistant.urllib.request, "urlopen", lambda *args, **kwargs: FakeResponse())
+    result = library_assistant.make_plan("Organise my personal files")
+    assert len(result["selections"]) == 1
+    assert result["selections"][0]["path"] == candidate
+
+
+def test_ai_plan_drops_overlapping_folders(monkeypatch):
+    from libraryai import library_assistant
+    parent = Path.home().resolve()
+    child = parent / "Documents"
+    monkeypatch.setattr(library_assistant, "discover_candidates", lambda: [
+        {"path": str(parent), "name": "home", "drive": "/", "kind": "folder"},
+        {"path": str(child), "name": "Documents", "drive": "/", "kind": "folder"}
+    ])
+    monkeypatch.setattr(library_assistant, "default_model", lambda: "test-model")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return json.dumps({"response": json.dumps({
+                "message": "Plan ready.", "questions": [],
+                "selections": [
+                    {"path": str(parent), "collection_name": "Personal"},
+                    {"path": str(child), "collection_name": "Study"}
+                ]
+            })}).encode()
+
+    import json
+    monkeypatch.setattr(library_assistant.urllib.request, "urlopen", lambda *args, **kwargs: FakeResponse())
+    result = library_assistant.make_plan("Organise study files")
+    assert [x["path"] for x in result["selections"]] == [str(child)]
