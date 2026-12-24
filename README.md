@@ -12,7 +12,7 @@ Pick your operating system and download the installer. Portable versions are als
 
 [**Browse all releases, versions and release notes**](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
 
-> **Release availability:** the direct links automatically download the newest matching release asset. They will work once the first tagged release finishes successfully. Windows and macOS builds are currently unsigned; macOS is not notarised. Linux installer targets Debian-based distributions. See [installer and safety notes](docs/INSTALLERS.md).
+> **Release availability:** the direct links automatically download the newest matching release asset. They will work once the first release finishes successfully. To create the first release, open [**Actions → Native desktop releases**](https://github.com/Ammaribrahimbinumar/library-ai-/actions/workflows/release.yml), choose **Run workflow**, and enter `v0.1.0`. Windows and macOS builds are currently unsigned; macOS is not notarised. Linux installer targets Debian-based distributions. See [installer and safety notes](docs/INSTALLERS.md).
 
 ---
 
