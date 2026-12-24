@@ -21,6 +21,22 @@ python run_libraryai.py
 
 3. The launcher opens `http://127.0.0.1:8000` in your browser. Keep the terminal window open.
 
+## Optional local AI (no cloud API)
+
+1. Install the free Ollama application for your operating system and start its local service.
+2. Pull a text model, for example:
+
+   `ollama pull qwen2.5:3b`
+
+3. For circuit diagrams and image understanding, also pull a vision model:
+
+   `ollama pull qwen2.5vl:3b`
+
+4. Set `LIBRARYAI_OLLAMA_MODEL=qwen2.5:3b` if you want a default text model. Choose the vision model explicitly for image identification, or set the default to `qwen2.5vl:3b`.
+5. Check the Ollama status in LibraryAI before running identification.
+
+Model downloads use local disk space and may take time. Model speed depends on available RAM/VRAM. LibraryAI sends prompts and image content only to the local Ollama service configured on your machine.
+
 ## First use
 
 1. Create separate collections for each owner's library (for example, personal and family).
