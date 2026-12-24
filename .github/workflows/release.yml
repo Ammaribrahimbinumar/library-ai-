@@ -107,15 +107,12 @@ jobs:
       - name: Package and split Linux AI-included edition
         if: runner.os == 'Linux'
         run: |
-          tar -czf LibraryAI-Linux-AI-Included.tar.gz -C dist-ai LibraryAI
-          LIBRARYAI_DIST_DIR=dist-ai bash packaging/linux/build_deb.sh
-          mv LibraryAI-Linux.deb LibraryAI-Linux-AI-Included.deb
-          python scripts/split_offline_package.py LibraryAI-Linux-AI-Included.tar.gz
-          python scripts/split_offline_package.py LibraryAI-Linux-AI-Included.deb
-          rm LibraryAI-Linux-AI-Included.tar.gz LibraryAI-Linux-AI-Included.deb
+          tar -cf LibraryAI-Linux-AI-Included.tar -C dist-ai LibraryAI
+          python scripts/split_offline_package.py LibraryAI-Linux-AI-Included.tar
+          rm LibraryAI-Linux-AI-Included.tar
           rm -rf bundled-ai .ai-build-cache
           cp scripts/join_offline_unix.sh .
-          printf '%s\n' 'Download all parts for the .tar.gz or .deb archive you want, plus join_offline_unix.sh.' 'Join the TAR.GZ: sh join_offline_unix.sh LibraryAI-Linux-AI-Included.tar.gz' 'Join the DEB: sh join_offline_unix.sh LibraryAI-Linux-AI-Included.deb' 'Extract the TAR.GZ or install the DEB. The runtime and model are bundled; first launch copies them locally without downloading AI.' > AI-INCLUDED-INSTRUCTIONS.txt
+          printf '%s\\n' 'Download every .partNNN file and join_offline_unix.sh into one folder.' 'Run: sh join_offline_unix.sh LibraryAI-Linux-AI-Included.tar' 'Extract the resulting TAR archive. The runtime and model are bundled; first launch copies them locally without downloading AI.' > AI-INCLUDED-INSTRUCTIONS.txt
       - name: Upload platform packages
         uses: actions/upload-artifact@v4
         with:
