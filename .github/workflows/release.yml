@@ -85,11 +85,11 @@ jobs:
           Compress-Archive -Path dist-ai/LibraryAI -DestinationPath LibraryAI-Windows-AI-Included.zip
           python scripts/split_offline_package.py LibraryAI-Windows-AI-Included.zip
           Remove-Item LibraryAI-Windows-AI-Included.zip
-          Remove-Item -Recurse -Force bundled-ai, .ai-build-cache
-                    Copy-Item scripts/join_offline_windows.ps1 .
+          Remove-Item -Recurse -Force bundled-ai, .ai-build-cache -ErrorAction SilentlyContinue
+          Copy-Item scripts/join_offline_windows.ps1 .
           @"
           LibraryAI Windows AI-Included Offline Edition
-          Download every .partNNN file and join_offline_package.py into the same folder.
+          Download every .partNNN file and join_offline_windows.ps1 into the same folder.
           Run: powershell -ExecutionPolicy Bypass -File .\\join_offline_windows.ps1 -ArchiveName LibraryAI-Windows-AI-Included.zip
           Extract the resulting ZIP and run LibraryAI/LibraryAI.exe.
           The Ollama runtime and Qwen2.5-VL 3B model are bundled. First launch copies them
