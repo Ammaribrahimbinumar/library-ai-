@@ -28,7 +28,7 @@ LibraryAI automatically checks for a compatible local Ollama engine on first lau
 - Internet is required for the one-time runtime and model download. After setup, AI runs locally and works offline.
 - The AI setup panel shows download progress and lets you retry if setup is interrupted.
 - Existing compatible Ollama installations are reused. Older versions are left untouched; LibraryAI uses its own managed runtime on a separate local port.
-- Model files are stored in LibraryAI's private application-data directory. Ensure several GB of free disk space.
+- When LibraryAI manages the runtime, model files are stored in LibraryAI's application-data directory. If an existing Ollama service is reused, its configured model directory is used instead. Ensure several GB of free disk space.
 - AI prompts, document text and images are sent only to the local Ollama service on your computer, not to a cloud AI API.
 - Runtime packages are obtained from official Ollama GitHub releases and checked against the published SHA-256 digest where available.
 
