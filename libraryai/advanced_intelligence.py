@@ -9,6 +9,7 @@ import sqlite3
 import sys
 import zipfile
 import threading
+import subprocess
 import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -446,6 +447,49 @@ RISKY_EXTENSIONS = {
 }
 MACRO_EXTENSIONS = {".docm", ".xlsm", ".pptm", ".xlam", ".dotm"}
 DOUBLE_EXTENSIONS = {".pdf.exe", ".jpg.exe", ".png.exe", ".txt.exe", ".doc.exe", ".docx.exe"}
+
+
+@router.get("/security/antivirus/status")
+def antivirus_status():
+    executable = shutil.which("clamscan")
+    return {"available": bool(executable), "engine": "ClamAV" if executable else None,
+            "executable": executable,
+            "message": "Install the free ClamAV command-line scanner and update its signatures before scanning." if not executable else "ClamAV is available. Scans are user-triggered and do not quarantine or delete files."}
+
+
+@router.post("/security/scan-file/{file_id}")
+def scan_file_with_clamav(file_id: int, timeout_seconds: int = 180):
+    executable = shutil.which("clamscan")
+    if not executable:
+        raise HTTPException(status_code=503, detail="ClamAV clamscan is not installed or not on PATH")
+    timeout_seconds = max(10, min(int(timeout_seconds), 900))
+    with connect() as db:
+        row = db.execute("""SELECT f.path,r.path AS root_path FROM files f
+            JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    path, root = Path(row["path"]).resolve(), Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=409, detail="File is unavailable or outside its registered root")
+    try:
+        result = subprocess.run([executable, "--no-summary", str(path)],
+            capture_output=True, text=True, timeout=timeout_seconds, check=False)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=408, detail="ClamAV scan timed out; no file was changed")
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not start ClamAV: {exc}")
+    output = (result.stdout + "\n" + result.stderr).strip()[-12000:]
+    if result.returncode == 0:
+        status = "clean"
+    elif result.returncode == 1:
+        status = "detection"
+    else:
+        status = "scanner_error"
+    with connect() as db:
+        _audit(db, "clamav_file_scan", "file", file_id, {"status": status, "return_code": result.returncode})
+    return {"file_id": file_id, "filename": path.name, "status": status,
+            "return_code": result.returncode, "output": output,
+            "message": "ClamAV only reported results. LibraryAI did not delete, quarantine, repair or execute the file."}
 
 
 @router.get("/security/static-review")
