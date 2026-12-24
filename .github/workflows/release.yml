@@ -153,4 +153,4 @@ jobs:
             echo 'No release assets found for this platform'
             exit 1
           fi
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber --repo Ammaribrahimbinumar/library-ai-
