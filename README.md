@@ -1,8 +1,8 @@
 # LibraryAI
 
-## Download latest published release (v0.1.2)
+## Download latest published release (v0.1.3)
 
-The first public release is available. Choose your platform below.
+The latest release is available. Choose your platform below.
 
 | Platform | Installer | Portable package |
 |---|---|---|
@@ -12,7 +12,7 @@ The first public release is available. Choose your platform below.
 
 [Browse all releases and release notes](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
 
-> **Release notes:** The latest published installer is v0.1.2. The install-time Windows AI setup improvements described in this repository are committed to the main branch but are not included in that published installer yet. No new release has been created. Windows setup is unsigned; macOS is unsigned and not notarised. On Windows, the setup installer can download and install the local AI engine/model during installation (about 3.2 GB model; allow roughly 8 GB free and keep internet connected). This step is selected by default and can be skipped. On macOS/Linux, the local AI setup currently runs automatically on first launch. Once downloaded, local AI works offline. Read [installation notes](docs/INSTALLERS.md) and [first-run setup](docs/SETUP.md).
+> **Release notes:** v0.1.3 includes the Windows install-time AI setup and branded application icon. Windows setup is unsigned; macOS is unsigned and not notarised. On Windows, the setup installer can download and install the local AI engine/model during installation (about 3.2 GB model; allow roughly 8 GB free and keep internet connected). This step is selected by default and can be skipped. On macOS/Linux, the local AI setup currently runs automatically on first launch. Once downloaded, local AI works offline. Read [installation notes](docs/INSTALLERS.md) and [first-run setup](docs/SETUP.md).
 
 ---
 
@@ -170,7 +170,7 @@ See [ROADMAP.md](ROADMAP.md) and [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Status
 
-The v0.1.2 release is published. The repository includes a nine-environment test matrix (Windows, macOS and Linux; Python 3.11, 3.12 and 3.13), plus frozen-app smoke tests. Passing CI validates automated tests and packaged startup, not every user's external-drive, OCR language-pack or optional native-tool setup.
+The v0.1.3 release is published. The repository includes a nine-environment test matrix (Windows, macOS and Linux; Python 3.11, 3.12 and 3.13), plus frozen-app smoke tests. Passing CI validates automated tests and packaged startup, not every user's external-drive, OCR language-pack or optional native-tool setup.
 
 Implemented foundation: dashboard, SQLite schema, collection/root registration, read-only scanner, duplicate reporting, PDF extraction, full-document OCR, local Ollama text/image identification, perceptual image matching and circuit-diagram analysis. Quick book identification checks metadata and opening pages, stopping early when confidence is sufficient.
 
