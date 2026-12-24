@@ -3,10 +3,10 @@
 ## Recommended installation
 
 1. Download the correct installer from the [latest GitHub release](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest).
-2. Install and launch LibraryAI.
-3. Keep internet access enabled for the first AI setup. The app may download its managed local runtime and Qwen2.5-VL 3B model (about 3.2 GB). Allow roughly 8 GB free for download and extraction.
-4. Wait until the dashboard's AI panel reports **AI ready**. If setup is interrupted, use Retry.
-5. The dashboard opens in your browser at `http://127.0.0.1:8000`. Keep LibraryAI running while using it.
+2. During Windows setup, leave **Download and install the local AI engine and model now** selected if you want AI ready before the installer finishes. The helper downloads the official local Ollama runtime and Qwen2.5-VL 3B model (about 3.2 GB); allow roughly 8 GB free and keep internet connected. You can uncheck this option and let the app set up AI on first launch instead.
+3. On macOS and Linux, the local AI runtime/model is currently downloaded automatically on first launch; installer-time AI setup is not yet integrated into the DMG/DEB installation flow.
+4. Launch LibraryAI from the Start Menu (Windows), Applications (macOS) or app launcher (Linux). The desktop program starts a local-only server and opens `http://127.0.0.1:8000` in your default browser. Keep LibraryAI running while using it.
+5. If AI setup was skipped or interrupted, use the dashboard's AI panel to retry.
 
 ## Run from source (developers)
 
@@ -30,7 +30,7 @@ python run_libraryai.py
 
 - The managed Ollama runtime and model are stored in the per-user application-data directory.
 - AI prompts, document text and images are sent to the local Ollama service on this computer, not a cloud AI API.
-- The one-time runtime/model download requires internet. After setup, local inference works offline.
+- The one-time runtime/model download requires internet. Windows can perform it during installation; macOS/Linux currently do it on first launch. After setup, local inference works offline.
 - Existing compatible local Ollama installations may be reused. The app checks the local service and model status.
 - Model speed depends on available RAM/VRAM and GPU drivers. Large models may use system RAM when GPU memory is insufficient.
 - Check `/api/ai/setup` and `/api/ai/ollama` for diagnostics.
