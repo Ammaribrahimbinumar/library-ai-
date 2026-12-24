@@ -678,6 +678,33 @@ def get_backup_schedule():
     return dict(row) if row else {"enabled": 0, "configured": False}
 
 
+@router.get("/backup/list")
+def list_database_backups():
+    folder = data_directory() / "backups"
+    if not folder.exists():
+        return []
+    items = []
+    for path in sorted(folder.glob("*.db"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            items.append({"filename": path.name, "size_bytes": path.stat().st_size,
+                          "modified_at": datetime.fromtimestamp(path.stat().st_mtime).isoformat()})
+        except OSError:
+            continue
+    return items
+
+
+@router.post("/backup/run-scheduled")
+def run_scheduled_backup_now():
+    with connect() as db:
+        row = db.execute("SELECT * FROM backup_settings WHERE id=1 AND enabled=1").fetchone()
+    if not row:
+        raise HTTPException(status_code=409, detail="Configure and enable an off-drive backup schedule first")
+    try:
+        return _scheduled_backup_once(dict(row))
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
 @router.post("/backup/restore")
 def restore_database_backup(filename: str):
     if not filename or Path(filename).name != filename or not filename.endswith(".db"):
