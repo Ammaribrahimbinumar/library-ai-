@@ -1,24 +1,26 @@
 # LibraryAI
 
-## Download LibraryAI
+## Download LibraryAI v0.1.2
 
-Pick your operating system and download the installer. Portable versions are also provided.
+The first public release is available. Choose your platform below.
 
-| Platform | Recommended installer | Portable version |
+| Platform | Installer | Portable package |
 |---|---|---|
-| 🪟 **Windows 10/11 (64-bit)** | [Windows installer — pending first release](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [Windows portable ZIP — pending](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
-| 🍎 **macOS** | [macOS installer — pending first release](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [macOS portable ZIP — pending](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
-| 🐧 **Debian / Ubuntu Linux** | [Linux installer — pending first release](https://github.com/Ammaribrahimbinumar/library-ai-/releases) | [Linux portable archive — pending](https://github.com/Ammaribrahimbinumar/library-ai-/releases) |
+| **Windows 10/11 (64-bit)** | [Download Windows Setup](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Setup.exe) | [Download Windows Portable ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Portable.zip) |
+| **macOS** | [Download macOS DMG](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS.dmg) | [Download macOS Portable ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS-Portable.zip) |
+| **Debian / Ubuntu Linux** | [Download Linux DEB](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux.deb) | [Download Linux Portable TAR.GZ](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux-Portable.tar.gz) |
 
-[**Browse all releases, versions and release notes**](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
+[Browse all releases and release notes](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
 
-> **Release status:** the installers have not been published yet, so all platform links currently open the Releases page instead of returning a broken download. Once the first release is published, replace these temporary links with direct asset downloads. To create the first release, open [**Actions → Native desktop releases**](https://github.com/Ammaribrahimbinumar/library-ai-/actions/workflows/release.yml), choose **Run workflow**, and enter `v0.1.0`. Windows and macOS builds are currently unsigned; macOS is not notarised. Linux installer targets Debian-based distributions. See [installer and safety notes](docs/INSTALLERS.md).
+> **Release notes:** v0.1.2 is published. Windows setup is unsigned; macOS is unsigned and not notarised. First launch needs internet to download the managed local AI runtime/model (about 3.2 GB model; allow roughly 8 GB free during setup). Once downloaded, local AI works offline. Read [installation notes](docs/INSTALLERS.md) and [first-run setup](docs/SETUP.md).
+
+---
 
 ---
 
 A free, local-first digital library and multi-drive asset organiser for Windows, macOS and Linux.
 
-## What it will do
+## Features
 
 - Catalogue books, PDFs, Urdu/Arabic documents, media, electronics projects, software, games, archives and OS images across multiple drives.
 - Search indexed filenames, paths, extracted PDF text and saved OCR text.
@@ -97,7 +99,7 @@ LibraryAI can be built as a native desktop executable bundle:
 - **macOS:** `dist/LibraryAI.app` (native application bundle).
 - **Linux:** `dist/LibraryAI/LibraryAI` (keep the complete folder).
 
-Use `build_windows.bat` on Windows, `sh build_macos.sh` on macOS, or `sh build_linux.sh` on Linux. Prebuilt CI artifacts are available from GitHub Actions. Tag a release with a version such as `v0.2.0` to generate downloadable platform packages attached to a GitHub Release. See [Native desktop build instructions](docs/PLATFORM_BUILDS.md).
+Use `build_windows.bat` on Windows, `sh build_macos.sh` on macOS, or `sh build_linux.sh` on Linux. Prebuilt CI artifacts are available from GitHub Actions. Tag a release with a new version such as `v0.2.0` to generate downloadable platform packages attached to a GitHub Release. See [Native desktop build instructions](docs/PLATFORM_BUILDS.md).
 
 Tagged releases also produce an unsigned Windows setup installer, macOS DMG, and Linux DEB package. Stable direct-download links are listed at the top of this README. Windows code signing, macOS Developer ID signing/notarisation, Linux AppImage/RPM packages and additional CPU architecture variants remain future work. See [installer details](docs/INSTALLERS.md).
 
@@ -156,17 +158,9 @@ Examples of possible labels include regulated power supply, battery charger, amp
 
 The AI analysis is optional and runs locally through Ollama. Use a vision-capable model such as `qwen2.5vl:3b` (or another compatible vision model); text-only models cannot inspect image contents. Perceptual hashing and thumbnails do not require Ollama. Source images are never changed, renamed or deleted by these features. AI filenames and circuit descriptions are suggestions only and are not automatically applied.
 
-## Local AI with Ollama (optional)
+## Built-in local AI
 
-LibraryAI can use a locally running Ollama model to suggest document titles, authors, publishers, editions, languages and categories.
-
-1. Install and start Ollama for Windows.
-2. Download a model that fits your computer's memory, for example with `ollama pull qwen2.5:3b`.
-3. Keep Ollama running.
-4. Open `http://127.0.0.1:8000/api/ai/ollama` to check the connection and installed models.
-5. In File Explorer, choose **Identify Book (quick)** to identify a book from the opening pages, or **AI Identify text** if you already have extracted text.
-
-You can set `LIBRARYAI_OLLAMA_MODEL` to choose a default model and `LIBRARYAI_OLLAMA_URL` to change the local Ollama address. For image understanding, install a vision-capable model such as `qwen2.5vl:3b`; a text-only model cannot analyse covers or circuit images. File Explorer offers **AI Identify** for PDFs and **AI Identify Image** for supported image files. AI suggestions are stored separately and never automatically overwrite metadata, rename files or move files. A confidence score is provided, but suggestions still need human review.
+LibraryAI manages its local Ollama runtime and downloads the Qwen2.5-VL 3B vision-language model on first launch. No cloud API key or subscription is required. The AI setup panel reports progress and supports retry. Allow internet access and roughly 8 GB free during initial setup. After the one-time download, AI processing is local and works offline. Existing compatible local Ollama installations may be reused. You can check readiness at `/api/ai/setup`. AI outputs remain suggestions and never silently rename, move or overwrite files. See [first-run setup](docs/SETUP.md).
 
 ## Configuration
 
@@ -178,7 +172,7 @@ See [ROADMAP.md](ROADMAP.md) and [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Status
 
-The repository now includes a nine-environment test matrix (Windows, macOS and Linux; Python 3.11, 3.12 and 3.13), plus platform-specific frozen builds. Passing CI validates the automated suite, not every user's external-drive, OCR, Ollama or optional native-tool setup.
+The v0.1.2 release is published. The repository includes a nine-environment test matrix (Windows, macOS and Linux; Python 3.11, 3.12 and 3.13), plus frozen-app smoke tests. Passing CI validates automated tests and packaged startup, not every user's external-drive, OCR language-pack or optional native-tool setup.
 
 Implemented foundation: dashboard, SQLite schema, collection/root registration, read-only scanner, duplicate reporting, PDF extraction, full-document OCR, local Ollama text/image identification, perceptual image matching and circuit-diagram analysis. Quick book identification checks metadata and opening pages, stopping early when confidence is sufficient.
 
