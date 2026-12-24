@@ -82,7 +82,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path dist-ai/LibraryAI -DestinationPath LibraryAI-Windows-AI-Included.zip
+          python scripts/create_offline_zip.py dist-ai/LibraryAI LibraryAI-Windows-AI-Included.zip
           python scripts/split_offline_package.py LibraryAI-Windows-AI-Included.zip
           Remove-Item LibraryAI-Windows-AI-Included.zip
           Remove-Item -Recurse -Force bundled-ai, .ai-build-cache -ErrorAction SilentlyContinue
