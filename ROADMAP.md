@@ -55,7 +55,9 @@
 - [x] Drive availability/reconnect checks at registered paths
 - [x] First-run setup status endpoint and setup documentation
 - [x] Windows launcher and portable PyInstaller build recipe
+- [x] Native Windows executable bundle, macOS .app bundle and Linux executable
 - [x] macOS/Linux portable PyInstaller build script
+- [x] GitHub Actions release workflow for downloadable Windows/macOS/Linux packages
 - [x] Best-effort persistent volume identity on Windows, macOS and Linux
 - [x] Explicit user acknowledgement for changed drive identities
 - [x] Block scans when a registered path points to an unacknowledged device
