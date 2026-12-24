@@ -1222,11 +1222,12 @@ async function load(){const values=await Promise.all([api("/api/stats"),api("/ap
 document.getElementById("files").textContent=fmt(s.files);document.getElementById("rootsCount").textContent=fmt(s.roots);document.getElementById("dups").textContent=fmt(s.duplicate_groups);document.getElementById("size").textContent=bytes(s.bytes);
 document.getElementById("collections").innerHTML=c.length?c.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+fmt(x.files_count)+' files · '+fmt(x.roots_count)+' folders</div></div>').join(""):'<div class="empty">Create a collection to get started.</div>';
 document.getElementById("collectionSelect").innerHTML=c.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
-document.getElementById("rootList").innerHTML=r.length?r.map(x=>'<div class="item">'+esc(x.label||x.path)+' <span class="muted">· '+esc(x.collection_name)+' · '+fmt(x.files_count)+' files</span><div style="margin-top:7px"><button class="secondary" onclick="scanRoot('+x.id+')">Scan folder</button></div></div>').join(""):'No folders registered yet.'}
+document.getElementById("rootList").innerHTML=r.length?r.map(x=>'<div class="item">'+esc(x.label||x.path)+' <span class="muted">· '+esc(x.collection_name)+' · '+fmt(x.files_count)+' files</span><div style="margin-top:7px"><button class="secondary" onclick="scanRoot('+x.id+')">Scan folder</button></div></div>').join(""):'No folders registered yet.';
 const rootOpts=r.map(x=>'<option value="'+x.id+'">'+esc(x.label||x.path)+'</option>').join("");
 document.getElementById("directoryRoot").innerHTML=rootOpts;
 document.getElementById("structureRoot").innerHTML=rootOpts;
 document.getElementById("organiseRoot").innerHTML=rootOpts;
+}
 let activeScanTimer=null;
 async function scanRoot(id){
  if(!confirm("Start a background inventory scan? You can pause or cancel it while it runs."))return;
