@@ -256,9 +256,11 @@ def inspect_platform_file(path: Path) -> dict:
                 manifest = _msix_manifest(path)
                 result.update({k: v for k, v in manifest.items() if k in {"name", "version", "publisher", "architecture"}})
                 if manifest:
+                    result["name"] = _clean(manifest.get("display_name") or result["name"])
                     result["metadata_source"].append("AppxManifest.xml")
                     result["confidence"] = "high"
-                    result["notes"].append("Display name: " + _clean(manifest.get("display_name")))
+                    if manifest.get("executable"):
+                        result["notes"].append("Application executable: " + _clean(manifest.get("executable")))
                 else:
                     result["notes"].append("No readable AppxManifest.xml was found in the package.")
             else:
