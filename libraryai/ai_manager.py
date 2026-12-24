@@ -180,6 +180,11 @@ def _download_runtime() -> Path:
     expected = (asset.get("digest") or "").removeprefix("sha256:")
     runtime_dir = data_directory() / "ai-runtime"
     runtime_dir.mkdir(parents=True, exist_ok=True)
+    install_dir = runtime_dir / "current"
+    if install_dir.exists():
+        cached = next((p for p in install_dir.rglob("ollama.exe" if sys.platform == "win32" else "ollama") if p.is_file()), None)
+        if cached:
+            return cached
     archive = runtime_dir / asset_name
     digest = hashlib.sha256()
     downloaded = 0
@@ -200,7 +205,6 @@ def _download_runtime() -> Path:
         temp.unlink(missing_ok=True)
         raise RuntimeError("The downloaded AI runtime failed its SHA-256 integrity check.")
     temp.replace(archive)
-    install_dir = runtime_dir / "current"
     if install_dir.exists():
         shutil.rmtree(install_dir)
     _extract_archive(archive, kind, install_dir)
@@ -223,7 +227,8 @@ def _start_managed_runtime(binary: Path) -> str:
     env["OLLAMA_HOST"] = f"127.0.0.1:{port}"
     env["OLLAMA_MODELS"] = str(data_directory() / "ai-models")
     env["OLLAMA_KEEP_ALIVE"] = "5m"
-    env["PATH"] = str(binary.parent) + os.pathsep + env.get("PATH", "")
+    library_dir = binary.parent.parent / "lib" / "ollama"
+    env["PATH"] = str(binary.parent) + os.pathsep + str(library_dir) + os.pathsep + env.get("PATH", "")
     if sys.platform == "win32":
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
         _managed_process = subprocess.Popen([str(binary), "serve"], cwd=str(binary.parent),
@@ -231,7 +236,7 @@ def _start_managed_runtime(binary: Path) -> str:
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                             creationflags=flags, close_fds=True)
     else:
-        env["LD_LIBRARY_PATH"] = str(binary.parent.parent / "lib" / "ollama") + os.pathsep + env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = str(library_dir) + os.pathsep + env.get("LD_LIBRARY_PATH", "")
         _managed_process = subprocess.Popen([str(binary), "serve"], cwd=str(binary.parent),
                                             env=env, stdin=subprocess.DEVNULL,
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
