@@ -7,6 +7,7 @@ import webbrowser
 import uvicorn
 
 from libraryai.config import host, port
+from libraryai.main import app
 
 
 def main() -> None:
@@ -17,7 +18,7 @@ def main() -> None:
         browser_host = "127.0.0.1" if bind_host in {"0.0.0.0", "::"} else bind_host
         url = f"http://{browser_host}:{bind_port}"
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    uvicorn.run("libraryai.main:app", host=bind_host, port=bind_port, reload=False)
+    uvicorn.run(app, host=bind_host, port=bind_port, reload=False)
 
 
 if __name__ == "__main__":
