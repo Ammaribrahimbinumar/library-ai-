@@ -36,13 +36,15 @@ Model speed depends on available RAM/VRAM and GPU drivers. A smaller GPU may off
 
 ## First use
 
-1. Create separate collections for each owner's library (for example, personal and family).
-2. Register one folder or drive at a time. Registration does not scan it.
-3. Check drive availability and refresh drive identities before indexing important external drives. If a drive identity changes, LibraryAI blocks scanning until you physically verify the device and explicitly acknowledge it.
-4. Start a background scan. Wait for it to finish before disconnecting the drive.
-5. Run PDF information extraction or OCR only when needed. OCR requires Tesseract plus the language packs you select.
-6. Run local AI only after installing Ollama and a compatible local model.
+1. Wait until the built-in AI panel reports **AI ready**.
+2. In **Set up your library with AI**, describe your drives and the people/libraries they contain in plain language. For example: "Keep my study books separate from my uncle's external SSD, which contains Urdu/Arabic books, Islamic media and electronics projects."
+3. LibraryAI discovers likely user folders and mounted drives, asks clarifying questions, then proposes collection names and folder selections. Answer in the same prompt box.
+4. Review the selected paths and click **Register selected folders & start read-only scans**. This creates collections and starts background scans; it does not move, rename or delete source files.
+5. Check drive availability and refresh drive identities before indexing important external drives. If a drive identity changes, LibraryAI blocks scanning until you physically verify the device and explicitly acknowledge it.
+6. Run PDF information extraction or OCR when needed. OCR requires Tesseract plus the language packs you select.
 7. Create a database backup before large organisation operations. Review the organisation preview and use undo if needed.
+
+Manual collection and folder registration remains available below the AI assistant for advanced use.
 
 ## Data and safety
 
