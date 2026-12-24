@@ -42,7 +42,10 @@
 - [x] ISO 9660 volume-label inspection and basic OS-family hints
 - [x] Static executable/script/installer risk triage (not antivirus)
 - [x] MSIX/APPX manifest and Java archive manifest extraction
-- [ ] Deeper MSI, macOS PKG/DMG, RPM, Flatpak/Snap, APK binary XML and UDF metadata extraction
+- [x] MSI property metadata via optional msitools; macOS XAR PKG PackageInfo metadata
+- [x] APK text/binary AndroidManifest.xml package/version metadata
+- [x] UDF filesystem/volume-label descriptor reading; Snap metadata via optional unsquashfs
+- [ ] DMG payload/resource-fork analysis, Flatpak internals and deeper MSI tables
 - [x] Optional user-triggered local ClamAV scanning (no auto-quarantine or deletion)
 
 ## Milestone 5 — Drive and desktop experience
@@ -53,7 +56,8 @@
 - [x] macOS/Linux PyInstaller build script
 - [ ] macOS/Linux hardware-serial-level drive identity and safe remapping wizard
 - [ ] Signed Windows installer and native macOS/Linux installers/packages
-- [ ] Full cross-platform smoke tests and automated regression suite
+- [x] Cross-platform automated test matrix for Windows/macOS/Linux and Python 3.11/3.12
+- [ ] Full manual smoke tests with actual user drives, OCR language packs, Ollama and native optional tools
 
 ## Safety constraints (permanent)
 - [x] Never automatically delete duplicate files
