@@ -602,6 +602,68 @@ def assert_registered_drive_identity(root_id: int, path: Path) -> None:
             detail="The device connected at this registered path does not match the acknowledged drive identity. Refresh identities, physically verify the drive, then explicitly acknowledge it before scanning.")
 
 
+@router.post("/roots/{root_id}/remap")
+def remap_registered_root(root_id: int, new_path: str, confirm: bool = False):
+    if not confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation is required. This changes catalogue paths only; it does not copy or move files.")
+    with connect() as db:
+        root = db.execute("SELECT path,label FROM roots WHERE id=?", (root_id,)).fetchone()
+        other = db.execute("SELECT id FROM roots WHERE path=? AND id<>?", (new_path, root_id)).fetchone()
+        files = db.execute("SELECT id,path,scan_status FROM files WHERE root_id=?", (root_id,)).fetchall()
+        operations = db.execute("SELECT id,source_path,destination_path FROM organisation_operations WHERE root_id=?", (root_id,)).fetchall()
+    if root is None:
+        raise HTTPException(status_code=404, detail="Registered root not found")
+    target_root = Path(new_path).expanduser().resolve()
+    if not target_root.is_dir():
+        raise HTTPException(status_code=400, detail="The new drive/folder must already exist")
+    if other:
+        raise HTTPException(status_code=409, detail="That path is already registered as another root")
+    old_root = Path(root["path"]).expanduser().resolve()
+    if target_root == old_root:
+        raise HTTPException(status_code=400, detail="The new path is identical to the current registered path")
+    file_updates = []
+    for item in files:
+        old_file = Path(item["path"]).resolve(strict=False)
+        try:
+            relative = old_file.relative_to(old_root)
+        except ValueError:
+            raise HTTPException(status_code=409, detail=f"Indexed path escapes the registered root: {item['path']}")
+        new_file = (target_root / relative).resolve(strict=False)
+        if not new_file.is_relative_to(target_root):
+            raise HTTPException(status_code=400, detail="A remapped path would escape the new root")
+        file_updates.append((str(new_file), "indexed" if new_file.is_file() else "missing", item["id"]))
+    operation_updates = []
+    for item in operations:
+        mapped = []
+        for value in (item["source_path"], item["destination_path"]):
+            old_value = Path(value).resolve(strict=False)
+            try:
+                relative = old_value.relative_to(old_root)
+            except ValueError:
+                raise HTTPException(status_code=409, detail=f"Undo journal path escapes the registered root: {value}")
+            new_value = (target_root / relative).resolve(strict=False)
+            if not new_value.is_relative_to(target_root):
+                raise HTTPException(status_code=400, detail="An undo journal path would escape the new root")
+            mapped.append(str(new_value))
+        operation_updates.append((mapped[0], mapped[1], item["id"]))
+    device, filesystem, total, free = _device_identity(target_root)
+    with connect() as db:
+        db.execute("UPDATE roots SET path=?,is_available=1 WHERE id=?", (str(target_root), root_id))
+        db.executemany("UPDATE files SET path=?,scan_status=?,indexed_at=CURRENT_TIMESTAMP WHERE id=?", file_updates)
+        db.executemany("UPDATE organisation_operations SET source_path=?,destination_path=? WHERE id=?", operation_updates)
+        db.execute("""INSERT INTO drive_identity(root_id,device_id,filesystem,total_bytes,free_bytes,last_verified_at,identity_changed)
+            VALUES (?,?,?,?,?,CURRENT_TIMESTAMP,0) ON CONFLICT(root_id) DO UPDATE SET
+            device_id=excluded.device_id,filesystem=excluded.filesystem,total_bytes=excluded.total_bytes,
+            free_bytes=excluded.free_bytes,last_verified_at=CURRENT_TIMESTAMP,identity_changed=0""",
+            (root_id, device, filesystem, total, free))
+        _audit(db, "registered_root_remapped", "root", root_id,
+               {"old_path": str(old_root), "new_path": str(target_root), "file_records_updated": len(file_updates)})
+    return {"remapped": True, "root_id": root_id, "old_path": str(old_root),
+            "new_path": str(target_root), "file_records_updated": len(file_updates),
+            "files_present_at_new_path": sum(1 for item in file_updates if item[1] == "indexed"),
+            "message": "Catalogue paths and undo journal were updated. No source files were copied, moved or deleted."}
+
+
 @router.post("/drives/acknowledge-identity")
 def acknowledge_drive_identity(root_id: int):
     with connect() as db:
