@@ -1,6 +1,6 @@
 # LibraryAI release downloads and installers
 
-The latest published release is **v0.1.2**. Newer installer changes on the main branch are not available in a downloadable release yet; no new release has been created. The README contains direct links using GitHub's `releases/latest/download` route.
+The latest release is **v0.1.3**. The installer packages include the branded LibraryAI application icon. The README contains direct links using GitHub's `releases/latest/download` route.
 
 | OS | Installer | Portable package |
 |---|---|---|
