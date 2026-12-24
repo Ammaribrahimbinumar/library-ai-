@@ -57,7 +57,8 @@
 - [x] Windows launcher and portable PyInstaller build recipe
 - [x] macOS/Linux portable PyInstaller build script
 - [x] Best-effort persistent volume identity on Windows, macOS and Linux
-- [ ] Explicit drive identity acknowledgement/remapping wizard
+- [x] Explicit user acknowledgement for changed drive identities
+- [ ] Guided drive remapping wizard for moving a library to a new path
 - [ ] Signed Windows installer and native macOS/Linux installers/packages
 - [x] Cross-platform automated test matrix for Windows/macOS/Linux and Python 3.11, 3.12 and 3.13
 - [ ] Full manual smoke tests with actual user drives, OCR language packs, Ollama and native optional tools
