@@ -16,7 +16,7 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
 - List ZIP, TAR, RAR and 7z archive contents without extracting files.
 - Recognise Windows, macOS and Linux installers, executable signatures and operating-system disk images.
-- Read package identity/version metadata from Debian packages, MSIX/APPX manifests, Java archives and macOS XAR PKGs; inspect APK manifests (text or binary XML), UDF volume labels, Windows PE resources, ELF/Mach-O architectures and Snap metadata when optional tools are installed.
+- Read package identity/version metadata from Debian packages, MSIX/APPX manifests, Java archives and macOS XAR PKGs; inspect APK manifests (text or binary XML), UDF volume labels, DMG UDIF metadata, Windows PE resources, ELF/Mach-O architectures and Snap metadata when optional tools are installed.
 - Identify books from PDF metadata and opening pages using local Ollama; stop early when title and author are confidently recognised.
 - Provide storage analytics by drive/category/extension, largest-file reports, a review queue and an audit log.
 - Compare extracted document text to find same-content and near-duplicate books across differently named PDFs.
@@ -38,7 +38,7 @@ The **Identify OS / software** action recognises common formats across all three
 | Linux | DEB, RPM, AppImage, Flatpak, Snap, ELF binaries and Linux ISO labels |
 | Shared / virtual media | ISO, IMG, VHD and VHDX |
 
-LibraryAI reads file signatures and embedded metadata only. It does not launch executables, install packages, mount disk images or modify source files. It can read Debian package control fields, detect PE/ELF/Mach-O formats and architectures, inspect Apple disk-image/package signatures, and read Windows PE version resources when the optional `pefile` package is installed. RPM header reading requires optional `rpmfile`. Some installer formats expose little or no metadata without platform-specific tools; those are identified by format and marked as incomplete rather than guessed. ISO volume-label classification currently covers ISO 9660; UDF-only images may need further support.
+LibraryAI reads file signatures and embedded metadata only. It does not launch executables, install packages, mount disk images or modify source files. It can read Debian package control fields, detect PE/ELF/Mach-O formats and architectures, inspect Apple disk-image/package signatures, and read Windows PE version resources when the optional `pefile` package is installed. RPM header reading requires optional `rpmfile`. Some installer formats expose little or no metadata without platform-specific tools; those are identified by format and marked as incomplete rather than guessed. ISO inspection recognises ISO 9660 and UDF volume descriptors; it does not mount images or enumerate their file trees.
 
 Optional metadata readers and archive support:
 
@@ -57,7 +57,7 @@ macOS `.app` bundle metadata can be read from its `Contents/Info.plist` without 
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-uvicorn libraryai.main:app --reload
+python run_libraryai.py
 ```
 
 **macOS / Linux**
@@ -84,7 +84,7 @@ pip install -r requirements.txt
 uvicorn libraryai.main:app --reload
 ```
 
-Open http://127.0.0.1:8000. The server binds to localhost only. Local data is stored in `data/libraryai.db`.
+LibraryAI opens http://127.0.0.1:8000 automatically. The server binds to localhost only. Local data is stored in `data/libraryai.db`.
 
 ## Local OCR setup (optional)
 
