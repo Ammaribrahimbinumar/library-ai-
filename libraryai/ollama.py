@@ -78,7 +78,7 @@ DOCUMENT TEXT:
     return {"model": selected, "suggestion": cleaned}
 
 
-def identify_image(path: Path, model: str | None = None) -> dict:
+def identify_image(path: Path, model: str | None = None, visible_text: str = "") -> dict:
     """Ask a local Ollama vision model to describe an image for cataloguing."""
     selected = (model or default_model()).strip()
     if not selected:
@@ -99,6 +99,8 @@ IMPORTANT CIRCUIT-DIAGRAM TASK:
 If the image contains a circuit or schematic, identify what the circuit is designed to do. Read visible labels, component designators and values where possible. Trace the apparent signal/power flow at a high level. Identify likely circuit type and purpose, for example regulated power supply, battery charger, amplifier, oscillator, inverter, motor driver/controller, relay control, sensor interface, Arduino/ESP32 project, solar tracker, temperature controller, LED driver, communication circuit or another accurately supported description.
 Give it a short, descriptive circuit_name suitable for a filename. Explain the function and identify visible major components. Do not claim exact operation if the diagram is incomplete, blurry or ambiguous. Distinguish observed components from inferred purpose. If it is not a circuit, leave circuit-specific fields empty.
 
+If OCR text is supplied, use it as an additional clue for labels and component designators, but treat OCR mistakes as possible. OCR text is not proof of a component value or circuit function.
+
 Return valid JSON with exactly these keys:
 title, author, publisher, edition, language, category, confidence, reasoning,
 image_type, circuit_name, circuit_type, circuit_purpose, major_components,
@@ -107,6 +109,8 @@ Use strings for text fields and arrays of strings for major_components and visib
 Use empty strings or empty arrays for unknown information. confidence must be a number from 0 to 1.
 For circuit diagrams, category should be "Electronics/Circuit Diagrams" and suggested_filename should be a concise safe filename without an extension. Never invent labels, values or components.
 """
+    if visible_text.strip():
+        prompt += "\\n\\nOCR text detected in the image (may contain recognition errors):\\n" + visible_text[:12000]
     payload = {"model": selected, "prompt": prompt, "images": [encoded], "stream": False,
                "format": "json", "options": {"temperature": 0.1}}
     request = Request(ollama_url() + "/api/generate",
