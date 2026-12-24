@@ -86,6 +86,7 @@ jobs:
           python scripts/split_offline_package.py LibraryAI-Windows-AI-Included.zip
           Remove-Item LibraryAI-Windows-AI-Included.zip
           Copy-Item scripts/join_offline_package.py .
+          Copy-Item scripts/join_offline_windows.ps1 .
           @"
           LibraryAI Windows AI-Included Offline Edition
           Download every .partNNN file and join_offline_package.py into the same folder.
