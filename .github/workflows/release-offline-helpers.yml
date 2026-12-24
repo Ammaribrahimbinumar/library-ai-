@@ -1,0 +1,64 @@
+name: Publish offline package helper files
+
+on:
+  push:
+    branches:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Existing release tag (for example v0.1.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish-helpers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Prepare clearly named helper files
+        run: |
+          mkdir release-helpers
+          cp scripts/join_offline_windows.ps1 release-helpers/LibraryAI-Join-Offline-Windows.ps1
+          cp scripts/join_offline_unix.sh release-helpers/LibraryAI-Join-Offline-macOS-Linux.sh
+          cat > release-helpers/LibraryAI-AI-INCLUDED-INSTRUCTIONS.txt <<'EOF'
+          LIBRARYAI AI-INCLUDED OFFLINE PACKAGES
+
+          Download ALL numbered parts for your operating system, plus the matching join script below.
+          Keep the parts and script together in one folder.
+
+          WINDOWS:
+          Files: LibraryAI-Windows-AI-Included.zip.part001 through part004
+          Script: LibraryAI-Join-Offline-Windows.ps1
+          In PowerShell, run:
+            powershell -ExecutionPolicy Bypass -File .\LibraryAI-Join-Offline-Windows.ps1 -ArchiveName LibraryAI-Windows-AI-Included.zip
+          Extract the resulting ZIP, then run LibraryAI\LibraryAI.exe.
+
+          macOS:
+          Files: LibraryAI-macOS-AI-Included.zip.part001 and part002
+          Script: LibraryAI-Join-Offline-macOS-Linux.sh
+          Run:
+            sh LibraryAI-Join-Offline-macOS-Linux.sh LibraryAI-macOS-AI-Included.zip
+          Extract the ZIP and move LibraryAI.app into Applications.
+
+          LINUX:
+          Files: LibraryAI-Linux-AI-Included.tar.part001 through part006
+          Script: LibraryAI-Join-Offline-macOS-Linux.sh
+          Run:
+            sh LibraryAI-Join-Offline-macOS-Linux.sh LibraryAI-Linux-AI-Included.tar
+          Extract the TAR archive.
+
+          The offline editions bundle the Ollama runtime and Qwen2.5-VL 3B model.
+          First launch copies the included runtime and model into your per-user LibraryAI data folder.
+          AI engine/model download is not required during setup. Allow several additional GB for this copy.
+          Standard editions remain smaller and use the normal first-run AI setup.
+          EOF
+      - name: Upload helper files to the existing release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || (github.ref_name == 'v0.1.3-release' && 'v0.1.3' || github.ref_name) }}
+        run: gh release upload "$RELEASE_TAG" release-helpers/* --clobber --repo Ammaribrahimbinumar/library-ai-
