@@ -134,3 +134,25 @@ def test_scan_hashes_duplicates_and_marks_removed_files_missing(tmp_path, monkey
         with connect() as db:
             missing = db.execute('SELECT scan_status FROM files WHERE path=?', (str(second),)).fetchone()
         assert missing['scan_status'] == 'missing'
+
+def test_image_ocr_api_saves_layout_and_makes_labels_searchable(tmp_path, monkeypatch):
+    from PIL import Image
+    import libraryai.main as main_module
+    from libraryai.scanner import scan_root
+    monkeypatch.setenv('LIBRARYAI_DATA_DIR', str(tmp_path / 'image-ocr-data'))
+    library = tmp_path / 'image-ocr-library'
+    library.mkdir()
+    Image.new('RGB', (120, 80), 'white').save(library / 'circuit.png')
+    monkeypatch.setattr(main_module, 'ocr_image', lambda path, languages: {'text':'R1 10k resistor','words':[{'text':'R1','left':1}], 'layout':[{'text':'R1 10k resistor'}], 'word_count':3, 'languages':languages, 'width':120, 'height':80})
+    with TestClient(app) as client:
+        collection = client.post('/api/collections', json={'name':'Image OCR'}).json()
+        root = client.post('/api/roots', json={'collection_id':collection['id'],'path':str(library),'label':'image OCR'}).json()
+        scan_root(root['id'])
+        items = client.get('/api/files').json()['items']
+        file_id = items[0]['id']
+        saved = client.post(f'/api/files/{file_id}/ocr-image', params={'languages':'eng'})
+        assert saved.status_code == 200 and saved.json()['word_count'] == 3
+        fetched = client.get(f'/api/files/{file_id}/image-ocr')
+        assert fetched.json()['layout'][0]['text'] == 'R1 10k resistor'
+        found = client.get('/api/files', params={'q':'10k resistor'}).json()
+        assert found['total'] == 1
