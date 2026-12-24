@@ -41,7 +41,7 @@ start_libraryai.bat creates/uses a virtual environment and launches the local se
 - macOS PKG files with XAR containers can expose PackageInfo identifier/version/title. APK metadata is read from text or binary AndroidManifest.xml. UDF volume descriptors can expose the filesystem and volume label.
 
 ## Known limitations
-- DMG payload and resource-fork analysis, Flatpak bundle internals, some MSI tables, complex APK resource references and full UDF file-tree enumeration remain incomplete. LibraryAI identifies many formats and reads selected static metadata, but it does not unpack or install them.
+- DMG partition payload decoding and full resource-fork interpretation, Flatpak bundle internals, some MSI tables, complex APK resource references and full UDF file-tree enumeration remain incomplete. DMG trailer metadata is read without mounting the image. LibraryAI identifies many formats and reads selected static metadata, but it does not unpack or install them.
 - ClamAV is optional and must be installed with current signatures by the user; no online reputation service is included.
 - Drive identity is best-effort, not a cryptographically verified hardware identity.
 - Similarity results are review-only. No duplicate deletion is implemented.
