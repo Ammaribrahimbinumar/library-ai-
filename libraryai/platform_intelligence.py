@@ -182,6 +182,178 @@ def _java_manifest(path: Path) -> dict:
     return result
 
 
+def _udf_info(path: Path) -> dict:
+    """Read UDF recognition and logical-volume label from bounded descriptors."""
+    result = {"filesystem": "", "volume_label": ""}
+    try:
+        recognition = [_read_at(path, sector * 2048, 2048) for sector in (16, 17, 18)]
+        if not any(block[1:6] in (b"BEA01", b"NSR02", b"NSR03") for block in recognition if len(block) >= 6):
+            return result
+        result["filesystem"] = "UDF"
+        anchor = _read_at(path, 256 * 2048, 2048)
+        if len(anchor) < 2048 or struct.unpack("<H", anchor[:2])[0] != 2:
+            return result
+        extent_length, extent_location = struct.unpack("<II", anchor[16:24])
+        if extent_length <= 0 or extent_length > 16 * 1024 * 1024:
+            return result
+        lvd = _read_at(path, extent_location * 2048, min(extent_length, 2048))
+        if len(lvd) < 212 or struct.unpack("<H", lvd[:2])[0] != 6:
+            return result
+        dstring = lvd[84:212]
+        if not dstring:
+            return result
+        used = dstring[-1]
+        payload = dstring[:max(0, min(used - 1, 127))]
+        if payload:
+            compression = payload[0]
+            if compression == 8:
+                label = payload[1:].decode("ascii", "replace")
+            elif compression == 16:
+                label = payload[1:].decode("utf-16-be", "replace")
+            else:
+                label = ""
+            result["volume_label"] = _clean(label)
+    except (OSError, struct.error):
+        pass
+    return result
+
+
+def _axml_string_pool(data: bytes, offset: int) -> tuple[list[str], int]:
+    if offset + 28 > len(data):
+        raise ValueError("Truncated Android XML string pool")
+    chunk_type, header_size, chunk_size = struct.unpack_from("<HHI", data, offset)
+    if chunk_type != 0x0001 or chunk_size < header_size or offset + chunk_size > len(data):
+        raise ValueError("Invalid Android XML string pool")
+    string_count, style_count, flags, strings_start, styles_start = struct.unpack_from("<IIIII", data, offset + 8)
+    if string_count > 200000 or header_size < 28:
+        raise ValueError("Android XML string pool exceeds safe bounds")
+    utf8 = bool(flags & 0x100)
+    strings_base = offset + strings_start
+    strings = []
+    def length8(pos: int) -> tuple[int, int]:
+        first = data[pos]
+        if first & 0x80:
+            return ((first & 0x7f) << 8) | data[pos + 1], pos + 2
+        return first, pos + 1
+    def length16(pos: int) -> tuple[int, int]:
+        first = struct.unpack_from("<H", data, pos)[0]
+        if first & 0x8000:
+            second = struct.unpack_from("<H", data, pos + 2)[0]
+            return ((first & 0x7fff) << 16) | second, pos + 4
+        return first, pos + 2
+    for index in range(string_count):
+        rel = struct.unpack_from("<I", data, offset + header_size + index * 4)[0]
+        pos = strings_base + rel
+        if pos >= offset + chunk_size:
+            strings.append("")
+            continue
+        if utf8:
+            _, pos = length8(pos)
+            byte_len, pos = length8(pos)
+            raw = data[pos:pos + min(byte_len, 1024 * 1024)]
+            strings.append(raw.decode("utf-8", "replace"))
+        else:
+            char_len, pos = length16(pos)
+            raw = data[pos:pos + min(char_len, 512 * 1024) * 2]
+            strings.append(raw.decode("utf-16-le", "replace"))
+    return strings, offset + chunk_size
+
+
+def _apk_manifest(path: Path) -> dict:
+    """Read package/version/application attributes from text or binary AndroidManifest.xml."""
+    result = {}
+    try:
+        with zipfile.ZipFile(path) as archive:
+            name = next((n for n in archive.namelist() if n.lower() == "androidmanifest.xml"), None)
+            if not name or archive.getinfo(name).file_size > 8 * 1024 * 1024:
+                return result
+            raw = archive.read(name)
+        if raw.lstrip().startswith(b"<"):
+            root = ET.fromstring(raw)
+            android = "{http://schemas.android.com/apk/res/android}"
+            result.update(package=_clean(root.attrib.get("package")),
+                          version_code=_clean(root.attrib.get(android + "versionCode")),
+                          version_name=_clean(root.attrib.get(android + "versionName")))
+            app = next((node for node in root if node.tag.rsplit("}", 1)[-1] == "application"), None)
+            if app is not None:
+                result["application_label"] = _clean(app.attrib.get(android + "label"))
+            return result
+        if len(raw) < 8 or struct.unpack_from("<H", raw, 0)[0] != 0x0003:
+            return result
+        total = struct.unpack_from("<I", raw, 4)[0]
+        if total > len(raw) or total < 8:
+            return result
+        strings: list[str] = []
+        offset = struct.unpack_from("<H", raw, 2)[0]
+        while offset + 8 <= total:
+            chunk_type, header_size, chunk_size = struct.unpack_from("<HHI", raw, offset)
+            if chunk_size < 8 or offset + chunk_size > total:
+                break
+            if chunk_type == 0x0001:
+                strings, next_offset = _axml_string_pool(raw, offset)
+                offset = next_offset
+                continue
+            if chunk_type == 0x0102 and header_size >= 16 and offset + 36 <= total:
+                name_idx = struct.unpack_from("<I", raw, offset + 20)[0]
+                tag = strings[name_idx] if name_idx < len(strings) else ""
+                attribute_start, attribute_size, attribute_count = struct.unpack_from("<HHH", raw, offset + 24)
+                if attribute_count > 4096 or attribute_size < 20:
+                    offset += chunk_size
+                    continue
+                base = offset + 16 + attribute_start
+                attrs = {}
+                for index in range(attribute_count):
+                    pos = base + index * attribute_size
+                    if pos + 20 > offset + chunk_size:
+                        break
+                    attr_name = struct.unpack_from("<I", raw, pos + 4)[0]
+                    raw_value = struct.unpack_from("<I", raw, pos + 8)[0]
+                    value_type = raw[pos + 15]
+                    value_data = struct.unpack_from("<I", raw, pos + 16)[0]
+                    key = strings[attr_name] if attr_name < len(strings) else ""
+                    if raw_value != 0xffffffff and raw_value < len(strings):
+                        value = strings[raw_value]
+                    elif value_type == 0x03 and value_data < len(strings):
+                        value = strings[value_data]
+                    elif value_type in (0x10, 0x11):
+                        value = str(value_data)
+                    else:
+                        value = ""
+                    if key:
+                        attrs[key] = value
+                if tag == "manifest":
+                    result.update(package=_clean(attrs.get("package")),
+                                  version_code=_clean(attrs.get("versionCode")),
+                                  version_name=_clean(attrs.get("versionName")))
+                elif tag == "application":
+                    result["application_label"] = _clean(attrs.get("label"))
+            offset += chunk_size
+    except (OSError, zipfile.BadZipFile, KeyError, struct.error, ET.ParseError, ValueError):
+        return {}
+    return result
+
+
+def _msiinfo_properties(path: Path) -> dict:
+    """Use optional msitools metadata reader; never install or execute the MSI."""
+    executable = shutil.which("msiinfo")
+    if not executable:
+        return {}
+    try:
+        completed = subprocess.run([executable, "export", str(path), "Property"],
+            capture_output=True, text=True, timeout=30, check=False, shell=False)
+        if completed.returncode != 0:
+            return {}
+        properties = {}
+        for line in completed.stdout.splitlines():
+            fields = line.split("\t")
+            if len(fields) >= 2:
+                properties[fields[0].strip()] = fields[1].strip()
+        return {key: properties.get(key, "") for key in
+                ("ProductName", "ProductVersion", "Manufacturer", "ProductCode", "UpgradeCode")}
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+
+
 def inspect_platform_file(path: Path) -> dict:
     """Inspect package and executable signatures/metadata. Never executes or mounts the item."""
     if not path.exists() or not path.is_file():
@@ -205,13 +377,19 @@ def inspect_platform_file(path: Path) -> dict:
         result["format"] = "Disk image"
         if ext == ".iso":
             iso = _iso_info(path)
-            result.update({k: v for k, v in iso.items() if v})
             if iso["filesystem"]:
+                result.update({k: v for k, v in iso.items() if v})
                 result["metadata_source"].append("ISO 9660 primary volume descriptor")
-                result["confidence"] = "medium" if iso["os_guess"] else "medium"
+                result["confidence"] = "medium"
                 result["platform"] = "Linux" if iso["os_guess"].startswith("Linux") else "Windows" if "Windows" in iso["os_guess"] else "macOS" if "macOS" in iso["os_guess"] else "unknown"
             else:
-                result["notes"].append("No ISO 9660 primary volume descriptor found; may use UDF or another layout.")
+                udf = _udf_info(path)
+                result.update({k: v for k, v in udf.items() if v})
+                if udf["filesystem"]:
+                    result["metadata_source"].append("UDF volume descriptors")
+                    result["confidence"] = "medium"
+                else:
+                    result["notes"].append("No ISO 9660 or UDF volume descriptor found.")
         elif ext in {".wim", ".esd"}:
             result.update(platform="Windows", format=ext[1:].upper(), item_type="Windows deployment image")
         return result
@@ -264,7 +442,16 @@ def inspect_platform_file(path: Path) -> dict:
                 else:
                     result["notes"].append("No readable AppxManifest.xml was found in the package.")
             else:
-                result["notes"].append("MSI package signature recognised; Windows Installer database metadata is not parsed yet.")
+                properties = _msiinfo_properties(path)
+                result["name"] = _clean(properties.get("ProductName"))
+                result["version"] = _clean(properties.get("ProductVersion"))
+                result["publisher"] = _clean(properties.get("Manufacturer"))
+                if any(properties.values()):
+                    result["metadata_source"].append("msitools MSI Property table")
+                    result["confidence"] = "high"
+                    result["notes"].append("MSI metadata was read by the optional msiinfo utility; package was not installed.")
+                else:
+                    result["notes"].append("MSI signature recognised. Install msitools for read-only ProductName, version and manufacturer metadata.")
         elif ext in {".wim", ".esd"}:
             result["format"] = ext[1:].upper()
         return result
@@ -342,7 +529,15 @@ def inspect_platform_file(path: Path) -> dict:
                 result["metadata_source"].append("Java archive manifest")
                 result["confidence"] = "high"
         else:
-            result["notes"].append("APK recognised. AndroidManifest.xml is often binary XML and needs a dedicated decoder for full metadata.")
+            manifest = _apk_manifest(path)
+            result["name"] = _clean(manifest.get("application_label") or manifest.get("package"))
+            result["version"] = _clean(manifest.get("version_name") or manifest.get("version_code"))
+            result["notes"].append("Android package ID: " + _clean(manifest.get("package")))
+            if manifest:
+                result["metadata_source"].append("AndroidManifest.xml")
+                result["confidence"] = "high"
+            else:
+                result["notes"].append("AndroidManifest.xml could not be decoded; no package metadata was guessed.")
         return result
     return result
 
