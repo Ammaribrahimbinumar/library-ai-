@@ -475,7 +475,7 @@ def export_catalog():
         output = {}
         for table in ("collections", "roots", "files", "document_metadata", "ai_identifications",
                       "platform_metadata", "archive_metadata", "image_metadata", "media_metadata",
-                      "organisation_operations", "scan_jobs", "document_fingerprints", "drive_identity"):
+                      "organisation_operations", "scan_jobs", "document_fingerprints", "drive_identity", "image_hash_variants", "backup_settings"):
             output[table] = [dict(row) for row in db.execute(f"SELECT * FROM {table}").fetchall()]
         output["exported_at"] = datetime.now(timezone.utc).isoformat()
         _audit(db, "catalog_exported", "catalog", "all", {"tables": len(output)-1})
@@ -705,6 +705,55 @@ def run_scheduled_backup_now():
         raise HTTPException(status_code=409, detail=str(exc))
 
 
+@router.post("/backup/restore-external")
+def restore_external_database_backup(root_id: int, relative_path: str, filename: str):
+    if not filename or Path(filename).name != filename or not filename.endswith(".db"):
+        raise HTTPException(status_code=400, detail="Enter a backup filename only")
+    with connect() as db:
+        root = db.execute("SELECT path FROM roots WHERE id=?", (root_id,)).fetchone()
+    if root is None:
+        raise HTTPException(status_code=404, detail="Registered backup drive not found")
+    root_path = Path(root["path"]).resolve()
+    relative = Path(relative_path)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=400, detail="Backup folder must be relative to the registered drive")
+    folder = (root_path / relative).resolve()
+    source = (folder / filename).resolve()
+    if not folder.is_relative_to(root_path) or not source.is_relative_to(folder) or not source.is_file():
+        raise HTTPException(status_code=404, detail="External backup file was not found inside the registered drive")
+    try:
+        check = sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)
+        try:
+            integrity = check.execute("PRAGMA integrity_check").fetchone()[0]
+            tables = {x[0] for x in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            check.close()
+        if integrity != "ok" or not {"collections", "roots", "files", "scan_jobs"}.issubset(tables):
+            raise ValueError("Backup failed integrity or schema validation")
+    except (sqlite3.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=f"Backup cannot be restored: {exc}")
+    live = data_directory() / "libraryai.db"
+    safety = data_directory() / "backups" / f"pre-restore-{datetime.now().strftime('%Y%m%d-%H%M%S')}.db"
+    if live.exists():
+        src, dst = sqlite3.connect(live), sqlite3.connect(safety)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+    temp = live.with_suffix(".restore.tmp")
+    src, dst = sqlite3.connect(source), sqlite3.connect(temp)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    temp.replace(live)
+    return {"restored": True, "filename": filename, "source": str(source),
+            "safety_backup": safety.name if safety.exists() else None,
+            "message": "External database backup restored. Restart LibraryAI before continuing."}
+
+
 @router.post("/backup/restore")
 def restore_database_backup(filename: str):
     if not filename or Path(filename).name != filename or not filename.endswith(".db"):
@@ -714,7 +763,7 @@ def restore_database_backup(filename: str):
     if not source.is_relative_to(backup_dir.resolve()) or not source.is_file():
         raise HTTPException(status_code=404, detail="Backup file not found in LibraryAI backups")
     try:
-        check = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)
+        check = sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)
         try:
             integrity = check.execute("PRAGMA integrity_check").fetchone()[0]
             tables = {x[0] for x in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
