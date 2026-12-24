@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: libraryai-ci-${{ github.ref }}
+  group: libraryai-ci-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
