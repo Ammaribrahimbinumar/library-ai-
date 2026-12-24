@@ -335,6 +335,77 @@ def _apk_manifest(path: Path) -> dict:
     return result
 
 
+def _xar_package_info(path: Path) -> dict:
+    """Read the XAR table of contents and PackageInfo metadata from a macOS PKG."""
+    result = {}
+    try:
+        with path.open("rb") as handle:
+            header = handle.read(28)
+            if len(header) != 28 or header[:4] != b"xar!":
+                return result
+            header_size, version = struct.unpack(">HH", header[4:8])
+            compressed_len, uncompressed_len = struct.unpack(">QQ", header[8:24])
+            if header_size < 28 or compressed_len > 16 * 1024 * 1024 or uncompressed_len > 32 * 1024 * 1024:
+                return result
+            compressed = handle.read(compressed_len)
+            toc = __import__("zlib").decompress(compressed)
+            if len(toc) != uncompressed_len:
+                return result
+            root = ET.fromstring(toc)
+            heap_start = header_size + compressed_len
+            for node in root.iter():
+                if node.tag.rsplit("}", 1)[-1] != "file":
+                    continue
+                name_node = next((x for x in node if x.tag.rsplit("}", 1)[-1] == "name"), None)
+                if name_node is None or (name_node.text or "") != "PackageInfo":
+                    continue
+                data_node = next((x for x in node if x.tag.rsplit("}", 1)[-1] == "data"), None)
+                if data_node is None:
+                    break
+                fields = {x.tag.rsplit("}", 1)[-1]: (x.text or "").strip() for x in data_node}
+                length = int(fields.get("length", "0"))
+                offset = int(fields.get("offset", "0"))
+                if not 0 < length <= 2 * 1024 * 1024 or offset < 0:
+                    break
+                handle.seek(heap_start + offset)
+                payload = handle.read(length)
+                encoding = next((x.attrib.get("style", "") for x in data_node if x.tag.rsplit("}", 1)[-1] == "encoding"), "")
+                if "gzip" in encoding:
+                    import gzip
+                    payload = gzip.decompress(payload)
+                info = ET.fromstring(payload[:2 * 1024 * 1024])
+                result.update({key: _clean(info.attrib.get(key)) for key in
+                               ("identifier", "version", "install-location", "auth")})
+                title = next((x for x in info if x.tag.rsplit("}", 1)[-1] in {"title", "description"}), None)
+                if title is not None:
+                    result["display_name"] = _clean(title.text)
+                result["metadata_source"] = "XAR PackageInfo"
+                break
+    except (OSError, ValueError, struct.error, ET.ParseError, __import__("zlib").error, EOFError):
+        return {}
+    return result
+
+
+def _squashfs_metadata(path: Path, member: str) -> dict:
+    """Read one known text metadata member through unsquashfs stdout; never extract to disk."""
+    executable = shutil.which("unsquashfs")
+    if not executable:
+        return {}
+    try:
+        completed = subprocess.run([executable, "-cat", str(path), member],
+            capture_output=True, text=True, timeout=30, check=False, shell=False)
+        if completed.returncode != 0 or len(completed.stdout) > 1024 * 1024:
+            return {}
+        values = {}
+        for line in completed.stdout.splitlines():
+            match = re.match(r"^\s*(name|version|summary|description|architectures|base|confinement)\s*:\s*(.*?)\s*$", line, re.I)
+            if match:
+                values[match.group(1).lower()] = _clean(match.group(2), 500)
+        return values
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+
+
 def _msiinfo_properties(path: Path) -> dict:
     """Use optional msitools metadata reader; never install or execute the MSI."""
     executable = shutil.which("msiinfo")
@@ -474,7 +545,15 @@ def inspect_platform_file(path: Path) -> dict:
             try:
                 if _read_at(path, 0, 4) == b"xar!":
                     result["metadata_source"].append("Apple XAR package signature")
-                    result["confidence"] = "medium"
+                    package = _xar_package_info(path)
+                    result["name"] = _clean(package.get("display_name") or package.get("identifier"))
+                    result["version"] = _clean(package.get("version"))
+                    result["publisher"] = ""
+                    if package:
+                        result["metadata_source"].append(package.get("metadata_source", "XAR PackageInfo"))
+                        result["confidence"] = "high"
+                    else:
+                        result["confidence"] = "medium"
             except OSError:
                 pass
         result["notes"].append("Package recognised safely; contents are not mounted or installed.")
@@ -514,6 +593,15 @@ def inspect_platform_file(path: Path) -> dict:
             if binary.get("binary_format") == "ELF":
                 result["metadata_source"].append("ELF binary header")
                 result["confidence"] = "medium"
+        elif ext == ".snap":
+            metadata = _squashfs_metadata(path, "meta/snap.yaml")
+            result["name"] = _clean(metadata.get("name"))
+            result["version"] = _clean(metadata.get("version"))
+            if metadata:
+                result["metadata_source"].append("snap.yaml via unsquashfs stdout")
+                result["confidence"] = "high"
+            else:
+                result["notes"].append("Install the free unsquashfs utility to read snap.yaml without extracting the package.")
         else:
             result["notes"].append("Package type recognised by extension; package manifest inspection is not yet available.")
         return result
