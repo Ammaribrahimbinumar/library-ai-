@@ -245,7 +245,8 @@ def _start_managed_runtime(binary: Path) -> str:
     env["OLLAMA_HOST"] = f"127.0.0.1:{port}"
     env["OLLAMA_MODELS"] = str(data_directory() / "ai-models")
     env["OLLAMA_KEEP_ALIVE"] = "5m"
-    library_dir = binary.parent.parent / "lib" / "ollama"
+    runtime_root = next((parent for parent in binary.parents if (parent / "lib" / "ollama").exists()), binary.parent)
+    library_dir = runtime_root / "lib" / "ollama"
     env["PATH"] = str(binary.parent) + os.pathsep + str(library_dir) + os.pathsep + env.get("PATH", "")
     if sys.platform == "win32":
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
@@ -254,7 +255,11 @@ def _start_managed_runtime(binary: Path) -> str:
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                             creationflags=flags, close_fds=True)
     else:
-        env["LD_LIBRARY_PATH"] = str(library_dir) + os.pathsep + env.get("LD_LIBRARY_PATH", "")
+        if sys.platform == "darwin":
+            env["DYLD_LIBRARY_PATH"] = str(library_dir) + os.pathsep + env.get("DYLD_LIBRARY_PATH", "")
+            env["DYLD_FRAMEWORK_PATH"] = str(library_dir) + os.pathsep + env.get("DYLD_FRAMEWORK_PATH", "")
+        else:
+            env["LD_LIBRARY_PATH"] = str(library_dir) + os.pathsep + env.get("LD_LIBRARY_PATH", "")
         _managed_process = subprocess.Popen([str(binary), "serve"], cwd=str(binary.parent),
                                             env=env, stdin=subprocess.DEVNULL,
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -314,7 +319,7 @@ def _setup_worker() -> None:
             source = "managed"
         ollama_module.DEFAULT_URL = url
         os.environ["LIBRARYAI_OLLAMA_URL"] = url
-        os.environ.setdefault("LIBRARYAI_OLLAMA_MODEL", MODEL)
+        os.environ["LIBRARYAI_OLLAMA_MODEL"] = MODEL
         _set(runtime_source=source, status="downloading_model", stage="Preparing AI model",
              message="Checking whether the vision model is already installed.")
         _pull_model(url)
