@@ -558,6 +558,9 @@ def inspect_image_metadata(file_id: int):
             perceptual_hash=excluded.perceptual_hash,inspected_at=CURRENT_TIMESTAMP,
             inspection_status='complete',error=NULL""",
             (file_id, metadata["width"], metadata["height"], metadata["format"], metadata["perceptual_hash"]))
+        db.execute("DELETE FROM image_hash_variants WHERE file_id=?", (file_id,))
+        db.executemany("INSERT INTO image_hash_variants(file_id,variant,perceptual_hash) VALUES (?,?,?)",
+            [(file_id, key, value) for key, value in metadata.get("variant_hashes", {}).items()])
     return {"file_id": file_id, "filename": path.name, **metadata}
 
 
@@ -572,9 +575,14 @@ def similar_images(file_id: int, threshold: int = 10):
         rows = db.execute("""SELECT im.perceptual_hash,f.id,f.name,f.path,f.root_id,r.label
             FROM image_metadata im JOIN files f ON f.id=im.file_id
             JOIN roots r ON r.id=f.root_id WHERE f.id<>? AND f.scan_status<>'missing'""", (file_id,)).fetchall()
+        current_variants = [x["perceptual_hash"] for x in db.execute(
+            "SELECT perceptual_hash FROM image_hash_variants WHERE file_id=?", (file_id,)).fetchall()] or [current["perceptual_hash"]]
     matches = []
     for item in rows:
-        distance = hash_distance(current["perceptual_hash"], item["perceptual_hash"])
+        with connect() as db:
+            other_variants = [x["perceptual_hash"] for x in db.execute(
+                "SELECT perceptual_hash FROM image_hash_variants WHERE file_id=?", (item["id"],)).fetchall()] or [item["perceptual_hash"]]
+        distance = min(hash_distance(x, y) for x in current_variants for y in other_variants)
         if distance <= threshold:
             matches.append({"file_id": item["id"], "name": item["name"], "path": item["path"],
                             "root_id": item["root_id"], "root_label": item["label"],
