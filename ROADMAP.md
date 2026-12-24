@@ -59,7 +59,7 @@
 - [x] Best-effort persistent volume identity on Windows, macOS and Linux
 - [x] Explicit user acknowledgement for changed drive identities
 - [x] Block scans when a registered path points to an unacknowledged device
-- [ ] Guided drive remapping wizard for moving a library to a new path
+- [x] Guided root remapping with explicit confirmation and undo-journal path updates
 - [ ] Signed Windows installer and native macOS/Linux installers/packages
 - [x] Cross-platform automated test matrix for Windows/macOS/Linux and Python 3.11, 3.12 and 3.13
 - [ ] Full manual smoke tests with actual user drives, OCR language packs, Ollama and native optional tools
