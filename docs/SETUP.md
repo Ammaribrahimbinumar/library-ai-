@@ -2,7 +2,7 @@
 
 ## Recommended installation
 
-1. Download the correct installer from the [latest GitHub release](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest).
+1. Download the latest published installer from the [GitHub releases page](https://github.com/Ammaribrahimbinumar/library-ai-/releases). Note: the install-time AI setup feature documented here is committed to the main branch but is not yet included in the published v0.1.2 installer.
 2. During Windows setup, leave **Download and install the local AI engine and model now** selected if you want AI ready before the installer finishes. The helper downloads the official local Ollama runtime and Qwen2.5-VL 3B model (about 3.2 GB); allow roughly 8 GB free and keep internet connected. You can uncheck this option and let the app set up AI on first launch instead.
 3. On macOS and Linux, the local AI runtime/model is currently downloaded automatically on first launch; installer-time AI setup is not yet integrated into the DMG/DEB installation flow.
 4. Launch LibraryAI from the Start Menu (Windows), Applications (macOS) or app launcher (Linux). The desktop program starts a local-only server and opens `http://127.0.0.1:8000` in your default browser. Keep LibraryAI running while using it.
