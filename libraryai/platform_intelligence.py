@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tarfile
 import zipfile
+import zlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -348,8 +349,9 @@ def _xar_package_info(path: Path) -> dict:
             if header_size < 28 or compressed_len > 16 * 1024 * 1024 or uncompressed_len > 32 * 1024 * 1024:
                 return result
             compressed = handle.read(compressed_len)
-            toc = __import__("zlib").decompress(compressed)
-            if len(toc) != uncompressed_len:
+            decoder = zlib.decompressobj()
+            toc = decoder.decompress(compressed, uncompressed_len + 1)
+            if len(toc) != uncompressed_len or not decoder.eof:
                 return result
             root = ET.fromstring(toc)
             heap_start = header_size + compressed_len
@@ -372,8 +374,12 @@ def _xar_package_info(path: Path) -> dict:
                 encoding = next((x.attrib.get("style", "") for x in data_node if x.tag.rsplit("}", 1)[-1] == "encoding"), "")
                 if "gzip" in encoding:
                     import gzip
-                    payload = gzip.decompress(payload)
-                info = ET.fromstring(payload[:2 * 1024 * 1024])
+                    import io
+                    with gzip.GzipFile(fileobj=io.BytesIO(payload)) as stream:
+                        payload = stream.read(2 * 1024 * 1024 + 1)
+                if len(payload) > 2 * 1024 * 1024:
+                    break
+                info = ET.fromstring(payload)
                 result.update({key: _clean(info.attrib.get(key)) for key in
                                ("identifier", "version", "install-location", "auth")})
                 title = next((x for x in info if x.tag.rsplit("}", 1)[-1] in {"title", "description"}), None)
@@ -381,7 +387,7 @@ def _xar_package_info(path: Path) -> dict:
                     result["display_name"] = _clean(title.text)
                 result["metadata_source"] = "XAR PackageInfo"
                 break
-    except (OSError, ValueError, struct.error, ET.ParseError, __import__("zlib").error, EOFError):
+    except (OSError, ValueError, struct.error, ET.ParseError, zlib.error, EOFError):
         return {}
     return result
 
