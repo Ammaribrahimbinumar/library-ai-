@@ -620,7 +620,7 @@ def create_database_backup():
     backup_dir = data_directory() / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    destination = backup_dir / f"libraryai-{stamp}.db"
+    destination = backup_dir / f"libraryai-auto-{stamp}-{datetime.now().microsecond:06d}.db"
     try:
         src = sqlite3.connect(source)
         dst = sqlite3.connect(destination)
@@ -683,6 +683,15 @@ _backup_scheduler_started = False
 _backup_scheduler_lock = threading.Lock()
 
 
+def _ensure_restore_idle() -> None:
+    with connect() as db:
+        active = db.execute("""SELECT COUNT(*) AS n FROM scan_jobs
+            WHERE status IN ('queued','running','paused')""").fetchone()["n"]
+    if active:
+        raise HTTPException(status_code=409,
+            detail="Stop or finish active scans before restoring a database backup.")
+
+
 def _scheduled_backup_once(settings: dict) -> dict:
     with connect() as db:
         root = db.execute("SELECT path FROM roots WHERE id=?", (settings["root_id"],)).fetchone()
@@ -715,7 +724,7 @@ def _scheduled_backup_once(settings: dict) -> dict:
         dst.close()
         src.close()
     temporary.replace(destination)
-    backups = sorted(destination_dir.glob("libraryai-*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
+    backups = sorted(destination_dir.glob("libraryai-auto-*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
     for old in backups[max(1, int(settings["retention"])):]:
         try:
             old.unlink()
@@ -851,7 +860,7 @@ def list_external_database_backups(root_id: int, relative_path: str = "LibraryAI
     if not folder.is_dir():
         return []
     items = []
-    for path in sorted(folder.glob("libraryai-*.db"), key=lambda p: p.stat().st_mtime, reverse=True):
+    for path in sorted(folder.glob("libraryai-auto-*.db"), key=lambda p: p.stat().st_mtime, reverse=True):
         try:
             items.append({"filename": path.name, "size_bytes": path.stat().st_size,
                           "modified_at": datetime.fromtimestamp(path.stat().st_mtime).isoformat()})
@@ -862,6 +871,7 @@ def list_external_database_backups(root_id: int, relative_path: str = "LibraryAI
 
 @router.post("/backup/restore-external")
 def restore_external_database_backup(root_id: int, relative_path: str, filename: str):
+    _ensure_restore_idle()
     if not filename or Path(filename).name != filename or not filename.endswith(".db"):
         raise HTTPException(status_code=400, detail="Enter a backup filename only")
     with connect() as db:
@@ -888,7 +898,7 @@ def restore_external_database_backup(root_id: int, relative_path: str, filename:
     except (sqlite3.Error, ValueError) as exc:
         raise HTTPException(status_code=400, detail=f"Backup cannot be restored: {exc}")
     live = data_directory() / "libraryai.db"
-    safety = data_directory() / "backups" / f"pre-restore-{datetime.now().strftime('%Y%m%d-%H%M%S')}.db"
+    safety = data_directory() / "backups" / f"pre-restore-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.db"
     if live.exists():
         src, dst = sqlite3.connect(live), sqlite3.connect(safety)
         try:
@@ -911,6 +921,7 @@ def restore_external_database_backup(root_id: int, relative_path: str, filename:
 
 @router.post("/backup/restore")
 def restore_database_backup(filename: str):
+    _ensure_restore_idle()
     if not filename or Path(filename).name != filename or not filename.endswith(".db"):
         raise HTTPException(status_code=400, detail="Select a backup filename, not a path")
     backup_dir = data_directory() / "backups"
