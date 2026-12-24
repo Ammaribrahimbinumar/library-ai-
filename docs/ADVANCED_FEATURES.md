@@ -1,61 +1,42 @@
 # Advanced LibraryAI features
 
-## Exact duplicate review and semantic circuit matching
-Exact SHA-256 duplicate groups can be marked reviewed with an optional keep-file decision and note. Decisions are saved in the catalogue; files are never automatically removed. Semantic circuit matching compares saved local-AI circuit names, types and visible component lists. It only works after images have been analysed with a vision-capable local model, and matches must be checked against the original diagrams.
+This document describes the implemented advanced tools and their limits. See [ROADMAP.md](../ROADMAP.md) for the full completion matrix.
 
 ## Document similarity and duplicate books
-Run Index document fingerprints after extracting PDF text or running OCR. This indexes only text already saved in the local database; it does not reopen PDFs or run OCR. Find similar books/documents compares normalized text and five-token shingles. It can surface exact normalized-text matches and near-identical content even when filenames or PDF bytes differ. Same-title/author matches are also surfaced for review. Similarity is not proof of duplication: editions, translations, revised printings and different scans must be checked manually.
+Run **Index document fingerprints** after extracting PDF text or running OCR. Indexing uses text already saved in the local database. Similarity can surface exact normalised-text matches and near-identical content even when filenames or PDF bytes differ. Editions, translations and revised printings must be reviewed manually. The current comparison is text-based; it does not yet understand page layout, tables or visual page structure.
 
-## Storage analytics
-The storage report groups indexed bytes and file counts by registered root, category and extension, and lists the largest files. Missing files are excluded. The catalogue is an inventory, not a live filesystem accounting tool; rescan drives after external changes.
-
-## Review queue
-The review queue surfaces missing/error files, unknown/other categories, PDFs without extracted metadata and document/OCR errors. It is a triage queue, not an AI claim that the file is unsafe or unidentifiable.
-
-## Image OCR and visual similarity
-- File Explorer can run local Tesseract OCR on images and circuit diagrams, storing searchable text, word confidence, bounding boxes and line layout in the local database.
-- Saved OCR text is included in catalogue search and supplied as a cautious additional clue to the local vision model during image/circuit identification.
-- Image OCR supports the same English, Urdu and Arabic Tesseract language packs as PDF OCR.
+## Image OCR and circuit analysis
+Image OCR stores searchable text, word confidence, bounding boxes and basic line layout. It supports the installed Tesseract English, Urdu and Arabic language packs. Saved OCR text can assist the local vision model during image identification. Circuit analysis suggests circuit purpose/type, visible labels, components and likely input/output. It does not perform reliable symbol pin tracing, netlist reconstruction or electrical rule checking. Verify every component and connection against the source diagram.
 
 ## Visual similarity
-Batch fingerprinting generates lightweight perceptual hashes for supported images. Similar-image groups compare already-indexed images. Perceptual matching can miss rotated/cropped versions and can produce false positives. Circuit interpretation still requires a locally installed vision-capable Ollama model and is deliberately user-triggered. For audio/video, metadata similarity compares duration and stream/codec signatures among files already inspected with FFprobe; it is only a candidate signal and cannot establish that two media files contain the same content.
+Perceptual fingerprints and rotation/centre-crop variants find visually similar images. They can miss transformed images and produce false positives. Similarity is a review aid, not proof of duplication. Audio/video similarity compares duration and stream/codec signatures among files inspected with FFprobe; it is a weak candidate signal only.
 
-## Safe rename
-The File Explorer rename action rejects directory paths, refuses collisions, preserves the original extension when one is not supplied, and records the rename in the same journal used by organiser moves. Use the existing operation-history Undo action to restore the original name.
+## Exact duplicate review and semantic circuit matching
+Exact SHA-256 duplicate groups show every indexed path and a heuristic keep suggestion. Review decisions can be saved with an optional keep-file choice and note. Semantic circuit matching compares saved AI descriptions and component terms; it requires images to have been analysed with a vision-capable local model. Neither tool deletes or moves duplicates.
+
+## Storage analytics and review queue
+Storage analytics groups indexed bytes and counts by registered root, category and extension and lists large files. The review queue surfaces missing/error files, uncertain categories, PDFs without extracted metadata and OCR errors. This is triage, not a safety verdict.
+
+## Safe rename and organisation
+Rename rejects directory paths, refuses collisions, preserves extensions where possible and journals changes for undo. Organisation previews destinations and suggested filenames, moves only within the selected registered root, never overwrites and supports per-operation undo. The classifier is conservative and may send ambiguous items to Unsorted or Review.
 
 ## Drive identity
-Drive refresh records the OS-provided device identifier (st_dev), availability and capacity for each registered root. A changed identifier is flagged instead of silently remapping a root. These IDs are not guaranteed hardware serial numbers and can differ across operating systems, filesystems, permissions or mount configurations. Reconnect detection still depends on the registered path becoming available. If a drive letter or mount point is reassigned, verify the drive contents before scanning.
+Drive identity is best-effort. OS volume identifiers can change with filesystems, permissions, mount configuration or device changes; they are not cryptographically verified hardware identities. Verify the actual device before acknowledging a changed identity or remapping a root.
 
 ## Static security review and ClamAV
-Static review flags executable/script/installer extensions, macro-enabled Office files and a few misleading double extensions. Optional ClamAV integration can run a user-triggered scan on one selected file when `clamscan` is installed and its signatures are current. It does not auto-quarantine or delete detections. Static review alone is not antivirus, malware scanning, certificate validation or a safety guarantee. Install ClamAV and update its signature database separately; the File Explorer action runs `clamscan` only when you explicitly request it. LibraryAI never executes, quarantines or deletes scanned files.
+Static review flags selected executable/script/installer extensions, macro-enabled Office files and suspicious double extensions. Optional ClamAV scanning is user-triggered and requires the user to install ClamAV and maintain current signatures. LibraryAI does not execute, quarantine or delete scanned files. Static review is not antivirus or a safety guarantee.
 
 ## Backups and audit
-- POST /api/backup/database creates a consistent SQLite backup in data/backups/.
-- Configure a scheduled backup to a separate registered volume from the dashboard. Retention only removes LibraryAI-created `libraryai-auto-*.db` backups. A restore is refused while a scan is active; a pre-restore safety copy is created.
-- GET /api/backup/catalog.json exports catalogue records as JSON.
-- GET /api/audit-log shows advanced maintenance and export events.
-- Keep a copy of database backups on another physical drive. The catalogue export does not include source file contents.
+- Database backup creates a consistent SQLite copy.
+- Scheduled off-device backup requires a separate registered volume to be connected at the scheduled time.
+- Restore creates a safety copy before replacing the catalogue and should be followed by an app restart.
+- Catalogue JSON export contains catalogue records, not source file contents.
+- Audit log records selected maintenance operations.
 
-## Packaging
-start_libraryai.bat creates/uses a virtual environment and launches the local server. build_windows.bat uses PyInstaller to create an onedir Windows build. Packaging is an initial build path, not a signed installer; Windows Defender/SmartScreen may still display warnings. A packaged build and cross-platform installers must be smoke-tested on their target operating systems before being called production-ready.
+## Package metadata
+Implemented readers include common PE/ELF/Mach-O signatures, Debian control metadata, optional PE/RPM readers, MSIX/APPX manifests, Java manifests, MSI properties via optional msitools, macOS XAR PackageInfo, APK manifest parsing, UDF volume descriptors and Snap metadata via optional unsquashfs. ISO inspection is metadata/volume-label focused.
 
-## Package metadata readers
-- `pip install -r requirements-optional.txt` adds optional PE, RPM, 7z and RAR readers.
-- MSI property extraction can use `msiinfo` from the free `msitools` system package.
-- Snap metadata can use `unsquashfs` from `squashfs-tools`; it reads `meta/snap.yaml` to stdout and does not extract the package.
-- macOS PKG files with XAR containers can expose PackageInfo identifier/version/title. APK metadata is read from text or binary AndroidManifest.xml. UDF volume descriptors can expose the filesystem and volume label.
+Not implemented: complete DMG partition payload/resource-fork decoding, full Flatpak internals, comprehensive MSI tables, full ISO/UDF file-tree browsing and advanced package resource resolution. Package files are never installed, executed, mounted or extracted.
 
-## Known limitations
-- DMG partition payload decoding and full resource-fork interpretation, Flatpak bundle internals, some MSI tables, complex APK resource references and full UDF file-tree enumeration remain incomplete. DMG trailer metadata is read without mounting the image. LibraryAI identifies many formats and reads selected static metadata, but it does not unpack or install them.
-- ClamAV is optional and must be installed with current signatures by the user; no online reputation service is included.
-- Drive identity is best-effort, not a cryptographically verified hardware identity.
-- Similarity results are review-only. No duplicate deletion is implemented.
-- Off-drive backups require the external volume to be connected at the scheduled time. A disconnected destination records an error and retries on a later scheduler check.
-- The UI is a local web dashboard. Platform-specific PyInstaller build scripts exist, but macOS/Linux packages, code signing and native installers still need target-platform validation.
-
-
-## Improved package metadata
-MSIX/APPX package manifests are read from the ZIP container without installing or executing the package. Java archive manifests are read for implementation name, version and vendor. MSI database internals, APK binary XML, macOS installer payloads, Flatpak/Snap and UDF internals remain incomplete; no package is mounted, installed or executed.
-
-## Evidence-scored organisation
-Organisation previews now include classification confidence, matched topic evidence and a manual-review flag. Local AI confidence is blended with file metadata and text evidence; it does not override the safety preview or silently apply suggested filenames. Low-evidence items remain visibly reviewable.
+## Packaging and validation
+The v0.1.2 release includes Windows Setup/portable ZIP, macOS DMG/portable ZIP and Debian/Ubuntu DEB/portable TAR.GZ. The packaged app opens a localhost dashboard in the browser, not a native WebView window. Windows is unsigned; macOS is unsigned/notarised. Linux AppImage/RPM are not available. CI smoke tests verify packaged startup and API health, not every optional integration or first-run model download.
