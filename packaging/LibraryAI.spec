@@ -4,7 +4,7 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent.parent
 
-fitz_datas, fitz_binaries, fitz_hidden = collect_all("fitz")
+fitz_datas, fitz_binaries, fitz_hidden = collect_all("pymupdf")
 hidden = (fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
           + collect_submodules("libraryai"))
 
