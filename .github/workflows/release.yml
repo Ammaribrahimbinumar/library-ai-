@@ -32,29 +32,34 @@ jobs:
         run: pyinstaller --noconfirm --clean packaging/LibraryAI.spec
       - name: Smoke-test native application
         run: python scripts/smoke_frozen_app.py
-      - name: Package Windows application
+      - name: Package Windows portable application
         if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path dist/LibraryAI -DestinationPath LibraryAI-windows-${{ runner.arch }}.zip
-      - name: Package macOS application
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\LibraryAI.iss'
+      - name: Package macOS application bundle
         if: runner.os == 'macOS'
         run: ditto -c -k --sequesterRsrc --keepParent dist/LibraryAI.app LibraryAI-macos-${{ runner.arch }}.zip
-      - name: Package Linux application
+      - name: Build macOS disk image
+        if: runner.os == 'macOS'
+        run: hdiutil create -volname LibraryAI -srcfolder dist/LibraryAI.app -ov -format UDZO LibraryAI-macos-${{ runner.arch }}.dmg
+      - name: Package Linux portable application
         if: runner.os == 'Linux'
         run: tar -czf LibraryAI-linux-${{ runner.arch }}.tar.gz -C dist LibraryAI
-      - name: Upload packaged application
+      - name: Build Debian package
+        if: runner.os == 'Linux'
+        run: bash packaging/linux/build_deb.sh
+      - name: Upload platform packages
         uses: actions/upload-artifact@v4
         with:
           name: LibraryAI-${{ runner.os }}-${{ runner.arch }}
-          path: LibraryAI-*.zip
-          if-no-files-found: ignore
-          retention-days: 30
-      - name: Upload Linux archive
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: LibraryAI-Linux-${{ runner.arch }}
-          path: LibraryAI-linux-${{ runner.arch }}.tar.gz
+          path: LibraryAI-*
           if-no-files-found: error
           retention-days: 30
 
@@ -74,5 +79,4 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            release-assets/**/*.zip
-            release-assets/**/*.tar.gz
+            release-assets/**/*
