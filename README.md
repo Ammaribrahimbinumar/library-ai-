@@ -84,7 +84,7 @@ pip install -r requirements.txt
 python run_libraryai.py
 ```
 
-LibraryAI opens http://127.0.0.1:8000 automatically. The server binds to localhost only. Local data is stored in `data/libraryai.db`.
+LibraryAI opens http://127.0.0.1:8000 automatically. The server binds to localhost only. When run from source, data is stored in `data/libraryai.db`. Packaged builds use the OS per-user application-data folder. Set `LIBRARYAI_DATA_DIR` to override either location.
 
 ## Local OCR setup (optional)
 
