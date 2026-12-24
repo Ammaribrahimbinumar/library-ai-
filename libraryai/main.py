@@ -577,11 +577,13 @@ def similar_images(file_id: int, threshold: int = 10):
             JOIN roots r ON r.id=f.root_id WHERE f.id<>? AND f.scan_status<>'missing'""", (file_id,)).fetchall()
         current_variants = [x["perceptual_hash"] for x in db.execute(
             "SELECT perceptual_hash FROM image_hash_variants WHERE file_id=?", (file_id,)).fetchall()] or [current["perceptual_hash"]]
+        variant_rows = db.execute("SELECT file_id,perceptual_hash FROM image_hash_variants").fetchall()
+    variant_map = {}
+    for variant_row in variant_rows:
+        variant_map.setdefault(variant_row["file_id"], []).append(variant_row["perceptual_hash"])
     matches = []
     for item in rows:
-        with connect() as db:
-            other_variants = [x["perceptual_hash"] for x in db.execute(
-                "SELECT perceptual_hash FROM image_hash_variants WHERE file_id=?", (item["id"],)).fetchall()] or [item["perceptual_hash"]]
+        other_variants = variant_map.get(item["id"], [item["perceptual_hash"]])
         distance = min(hash_distance(x, y) for x in current_variants for y in other_variants)
         if distance <= threshold:
             matches.append({"file_id": item["id"], "name": item["name"], "path": item["path"],
