@@ -58,6 +58,7 @@
 - [x] macOS/Linux portable PyInstaller build script
 - [x] Best-effort persistent volume identity on Windows, macOS and Linux
 - [x] Explicit user acknowledgement for changed drive identities
+- [x] Block scans when a registered path points to an unacknowledged device
 - [ ] Guided drive remapping wizard for moving a library to a new path
 - [ ] Signed Windows installer and native macOS/Linux installers/packages
 - [x] Cross-platform automated test matrix for Windows/macOS/Linux and Python 3.11, 3.12 and 3.13
