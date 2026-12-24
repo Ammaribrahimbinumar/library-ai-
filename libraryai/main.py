@@ -1156,7 +1156,7 @@ async function scanWithClamAV(id){
  try{const status=await api("/api/security/antivirus/status");if(!status.available)return alert("ClamAV is not installed or not on PATH. Install it and update signatures first.");
  if(!confirm("Scan this file with local ClamAV? LibraryAI will not quarantine or delete anything."))return;
  const d=await api("/api/security/scan-file/"+id,{method:"POST"});
- alert("ClamAV result: "+d.status+"\\n"+d.output+"\\n\nNo file was modified.");
+ alert("ClamAV result: "+d.status+"\\n"+d.output+"\\n\\nNo file was modified.");
  }catch(e){alert(e.message)}
 }
 async function renameFile(id){
