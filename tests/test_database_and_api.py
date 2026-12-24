@@ -63,3 +63,16 @@ def test_safe_rename_undo_and_empty_directory_guard(tmp_path, monkeypatch):
         refused = client.delete('/api/directories', params={'root_id':root['id'],'relative_path':'safe-folder'})
         assert refused.status_code == 409
         assert child.read_text(encoding='utf-8') == 'preserve'
+
+def test_frozen_data_directories_are_per_user_and_platform_safe(tmp_path, monkeypatch):
+    from libraryai import config
+    monkeypatch.delenv('LIBRARYAI_DATA_DIR', raising=False)
+    monkeypatch.setattr(config.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(config.sys, 'platform', 'win32')
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path / 'local'))
+    assert config.data_directory() == tmp_path / 'local' / 'LibraryAI'
+    monkeypatch.setattr(config.sys, 'platform', 'darwin')
+    assert config.data_directory() == config.Path.home() / 'Library' / 'Application Support' / 'LibraryAI'
+    monkeypatch.setattr(config.sys, 'platform', 'linux')
+    monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'xdg'))
+    assert config.data_directory() == tmp_path / 'xdg' / 'libraryai'
