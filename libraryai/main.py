@@ -20,7 +20,7 @@ from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
 from .organizer import destination_for, suggested_filename
 from .image_intelligence import inspect_image as inspect_image_file_data, hash_distance, thumbnail_bytes, SUPPORTED_IMAGE_EXTENSIONS
-from .advanced_intelligence import router as advanced_router, initialize_advanced_database
+from .advanced_intelligence import router as advanced_router, initialize_advanced_database, start_backup_scheduler
 import shutil
 import threading
 
@@ -61,6 +61,7 @@ def startup() -> None:
     # Recover jobs left active by a previous process; no source files are touched.
     from .advanced_intelligence import recover_stale_scans
     recover_stale_scans()
+    start_backup_scheduler()
 
 
 @app.get("/api/health")
