@@ -31,10 +31,12 @@ Name: "installai"; Description: "Download and install the local AI engine and mo
 
 [Files]
 Source: "..\..\dist\LibraryAI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\dist\LibraryAI-AI-Setup.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\LibraryAI"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\LibraryAI"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\LibraryAI-AI-Setup.exe"; Description: "Install local AI engine and model"; StatusMsg: "Downloading and installing the local AI engine and model (this may take some time)..."; Flags: waituntilterminated runasoriginaluser; Check: IsTaskSelected("installai")
 Filename: "{app}\{#AppExeName}"; Description: "Launch LibraryAI"; Flags: postinstall nowait skipifsilent
