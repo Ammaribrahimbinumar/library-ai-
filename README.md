@@ -197,7 +197,7 @@ Double-click `start_libraryai.bat` to create/use the local virtual environment, 
 
 ## Latest development additions
 
-- Organisation preview now includes evidence-based confidence, matched topic signals and a manual-review indicator. AI confidence is combined with file metadata and extracted text; uncertain classifications remain reviewable.
+- Organisation preview now includes evidence-based confidence, matched topic signals and a manual-review indicator. Users can explicitly apply suggested filenames during organisation; moves and renames are undoable. AI confidence is combined with file metadata and extracted text; uncertain classifications remain reviewable.
 - Perceptual image matching now compares original, rotated and centre-cropped variants to improve near-duplicate matching.
 - MSIX/APPX manifests and Java archive manifests are read safely without installing or executing packages.
 - Windows drive identity uses the volume serial number where Windows exposes it; macOS/Linux use OS device identifiers.
