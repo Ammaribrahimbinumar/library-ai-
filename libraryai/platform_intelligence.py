@@ -582,7 +582,7 @@ def inspect_platform_file(path: Path) -> dict:
         if ext == ".dmg":
             dmg = _dmg_info(path)
             if dmg:
-                result.update({k: v for k, v in dmg.items() if v not in ("", None)})
+                result.update({k: v for k, v in dmg.items() if k != "metadata_source" and v not in ("", None)})
                 result["metadata_source"].append(dmg.get("metadata_source", "Apple UDIF trailer"))
                 result["confidence"] = "high" if dmg.get("volume_label") else "medium"
             else:
