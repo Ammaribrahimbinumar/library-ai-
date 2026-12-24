@@ -25,7 +25,8 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 - Record Windows volume serials, macOS volume/media UUIDs and Linux volume UUIDs/disk serials where available (with OS device-ID fallback), track capacity and flag changed identities without silently remapping drives.
 - Run static executable/script risk triage without executing files, with optional user-triggered local ClamAV scanning (no auto-quarantine or deletion).
 - Export the catalogue, create consistent local SQLite backups, schedule integrity-checked backups to a different registered volume, and restore local/off-drive backups with a pre-restore safety copy.
-- Use a first-run setup status endpoint and Windows/macOS/Linux build scripts.
+- Use a first-run setup status endpoint and native desktop builds: Windows `LibraryAI.exe`, macOS `LibraryAI.app`, and Linux `LibraryAI` executable.
+- Build and package all three desktop platforms in GitHub Actions, with downloadable ZIP/TAR.GZ release assets when a version tag is pushed.
 
 ## Cross-platform software and OS identification
 
@@ -67,6 +68,18 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python run_libraryai.py
 ```
+
+## Native desktop applications
+
+LibraryAI can be built as a native desktop executable bundle:
+
+- **Windows:** `dist/LibraryAI/LibraryAI.exe` (keep the complete folder).
+- **macOS:** `dist/LibraryAI.app` (native application bundle).
+- **Linux:** `dist/LibraryAI/LibraryAI` (keep the complete folder).
+
+Use `build_windows.bat` on Windows or `sh build_unix.sh` on macOS/Linux. Prebuilt CI artifacts are available from GitHub Actions. Tag a release with a version such as `v0.2.0` to generate downloadable platform packages attached to a GitHub Release. See [Native desktop build instructions](docs/PLATFORM_BUILDS.md).
+
+These are portable, unsigned builds. Windows MSI installers, macOS signing/notarisation, Linux AppImage/DEB/RPM packages and architecture-specific release variants are future packaging work.
 
 ## Safety principles
 
