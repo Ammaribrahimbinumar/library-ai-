@@ -1162,7 +1162,7 @@ async function inspectVisual(id){
 async function runImageOcr(id){
  const status=await api("/api/ocr/status");
  if(!status.available){alert("Tesseract is not available. Install Tesseract and language data first.");return}
- const installed=status.installed_languages||[];
+ const installed=(status.installed_languages||[]).filter(x=>["eng","urd","ara"].includes(x));
  const defaults=["eng","urd","ara"].filter(x=>installed.includes(x));
  if(!defaults.length)return alert("No supported OCR language packs are installed.");
  const languages=prompt("Enter OCR languages joined by +. Installed: "+installed.join(", "),defaults.join("+"));
