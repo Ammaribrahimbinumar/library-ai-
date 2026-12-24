@@ -38,6 +38,12 @@ def initialize_advanced_database() -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_doc_fingerprint_hash ON document_fingerprints(content_hash);
         CREATE INDEX IF NOT EXISTS idx_doc_title_author ON document_fingerprints(title_key,author_key);
+        CREATE TABLE IF NOT EXISTS image_ocr (
+          file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+          text TEXT NOT NULL DEFAULT '', words_json TEXT NOT NULL DEFAULT '[]',
+          layout_json TEXT NOT NULL DEFAULT '[]', languages TEXT NOT NULL DEFAULT '',
+          word_count INTEGER NOT NULL DEFAULT 0, ocr_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE TABLE IF NOT EXISTS image_hash_variants (
           file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
           variant TEXT NOT NULL, perceptual_hash TEXT NOT NULL,
