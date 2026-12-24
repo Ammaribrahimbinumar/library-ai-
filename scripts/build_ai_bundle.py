@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "bundled-ai"
+sys.path.insert(0, str(ROOT))
 os.environ["LIBRARYAI_DATA_DIR"] = str(ROOT / ".ai-build-cache")
 
 from libraryai import ai_manager  # noqa: E402
