@@ -21,21 +21,18 @@ python run_libraryai.py
 
 3. The launcher opens `http://127.0.0.1:8000` in your browser. Keep the terminal window open.
 
-## Optional local AI (no cloud API)
+## Built-in local AI (automatic setup)
 
-1. Install the free Ollama application for your operating system and start its local service.
-2. Pull a text model, for example:
+LibraryAI automatically checks for a compatible local Ollama engine on first launch. If one is not available, it downloads an official platform runtime into LibraryAI's per-user application-data folder, starts it locally, and downloads the Qwen2.5-VL 3B vision-language model (about 3.2 GB). The same model handles text and images, including book covers and circuit diagrams.
 
-   `ollama pull qwen2.5:3b`
+- Internet is required for the one-time runtime and model download. After setup, AI runs locally and works offline.
+- The AI setup panel shows download progress and lets you retry if setup is interrupted.
+- Existing compatible Ollama installations are reused. Older versions are left untouched; LibraryAI uses its own managed runtime on a separate local port.
+- Model files are stored in LibraryAI's private application-data directory. Ensure several GB of free disk space.
+- AI prompts, document text and images are sent only to the local Ollama service on your computer, not to a cloud AI API.
+- Runtime packages are obtained from official Ollama GitHub releases and checked against the published SHA-256 digest where available.
 
-3. For circuit diagrams and image understanding, also pull a vision model:
-
-   `ollama pull qwen2.5vl:3b`
-
-4. Set `LIBRARYAI_OLLAMA_MODEL=qwen2.5:3b` if you want a default text model. Choose the vision model explicitly for image identification, or set the default to `qwen2.5vl:3b`.
-5. Check the Ollama status in LibraryAI before running identification.
-
-Model downloads use local disk space and may take time. Model speed depends on available RAM/VRAM. LibraryAI sends prompts and image content only to the local Ollama service configured on your machine.
+Model speed depends on available RAM/VRAM and GPU drivers. A smaller GPU may offload only part of the model to system RAM.
 
 ## First use
 
