@@ -1,31 +1,29 @@
-# Installable LibraryAI packages
+# LibraryAI release downloads and installers
 
-The native builds can also be packaged for easier installation. These packages are unsigned/unnotarised and are built on native GitHub runners.
+The README at the repository root contains stable direct-download links for the latest release.
 
-## Windows
+Each successful version-tag release is intended to publish these exact assets:
 
-The release workflow creates:
-- `LibraryAI-windows-<architecture>.zip`: portable folder; extract it and run `LibraryAI.exe`.
-- `LibraryAI-Setup-0.1.0-x64.exe`: Inno Setup installer with Start Menu shortcut and optional desktop shortcut.
+| OS | Installer | Portable package |
+|---|---|---|
+| Windows 10/11 x64 | `LibraryAI-Windows-Setup.exe` | `LibraryAI-Windows-Portable.zip` |
+| macOS (runner architecture) | `LibraryAI-macOS.dmg` | `LibraryAI-macOS-Portable.zip` |
+| Debian/Ubuntu Linux (runner architecture) | `LibraryAI-Linux.deb` | `LibraryAI-Linux-Portable.tar.gz` |
 
-Windows may show SmartScreen because the installer is not code-signed. Only install builds downloaded from this repository's Releases page.
+Direct links use GitHub's `releases/latest/download/<asset-name>` route. They automatically point to the newest published release, so the README does not need to change for every version. They return 404 until a first release containing these assets exists.
 
-## macOS
+## Publish a release
 
-The release workflow creates:
-- `LibraryAI-macos-<architecture>.zip`: the `.app` bundle.
-- `LibraryAI-macos-<architecture>.dmg`: a disk image containing the app.
+Push a version tag such as `v0.2.0`. The **Native desktop releases** workflow builds and smoke-tests each OS, packages the installer and portable version, and attaches the files to a GitHub Release. The workflow's manual run creates build artifacts but does not publish a versioned release.
 
-The app is not Developer ID signed or notarised. Gatekeeper may block first launch; do not bypass this warning unless you trust the downloaded build and have verified its source. Intel and Apple Silicon builds are architecture-specific.
+## Installation notes
 
-## Linux
+- **Windows:** run `LibraryAI-Windows-Setup.exe`. The installer is unsigned, so SmartScreen may display a warning. Portable ZIP users should extract the complete folder and run `LibraryAI.exe`.
+- **macOS:** open `LibraryAI-macOS.dmg` and move/open the app. The app is unsigned and not notarised, so Gatekeeper may block it. Only proceed if you trust the source and verify the release.
+- **Debian/Ubuntu:** install the DEB using the system package installer or `sudo apt install ./LibraryAI-Linux.deb`. The portable TAR.GZ contains the executable folder.
 
-The release workflow creates:
-- `LibraryAI-linux-<architecture>.tar.gz`: portable executable folder.
-- `LibraryAI-linux-<architecture>.deb`: Debian/Ubuntu package installing the app under `/opt/libraryai` and adding an application-menu entry.
+These packages do not include optional external tools such as Tesseract, Ollama, FFmpeg/FFprobe or ClamAV. They do not delete the user's catalogue or original files when the app is uninstalled. No duplicate files are automatically deleted.
 
-The DEB package is architecture-specific and targets Debian-based distributions. Fedora/RPM and AppImage packages are not yet included.
+## Current limitations
 
-## Data safety
-
-Installing or uninstalling the application does not intentionally remove the user's LibraryAI catalogue or source files. The database location is managed separately by the application. The app does not automatically delete duplicate files.
+Windows setup is not code-signed. macOS is not Developer ID signed or notarised. Linux AppImage and RPM packages are not yet provided. Releases target the architecture of the corresponding GitHub-hosted runner; architecture availability is recorded in release notes.
