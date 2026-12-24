@@ -346,9 +346,9 @@ def _dmg_info(path: Path) -> dict:
         trailer = _read_at(path, size - 512, 512)
         if len(trailer) != 512 or trailer[:4] != b"koly":
             return {}
-        result["image_variant"] = str(struct.unpack(">I", trailer[352:356])[0])
-        result["sector_count"] = int(struct.unpack(">Q", trailer[356:364])[0])
-        xml_offset, xml_length = struct.unpack(">QQ", trailer[488:504])
+        result["image_variant"] = str(struct.unpack(">I", trailer[488:492])[0])
+        result["sector_count"] = int(struct.unpack(">Q", trailer[492:500])[0])
+        xml_offset, xml_length = struct.unpack(">QQ", trailer[216:232])
         if 0 < xml_length <= 16 * 1024 * 1024 and xml_offset + xml_length <= size:
             xml = _read_at(path, xml_offset, xml_length)
             info = plistlib.loads(xml)
