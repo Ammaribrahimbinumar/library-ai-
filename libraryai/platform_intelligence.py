@@ -5,6 +5,8 @@ import plistlib
 import re
 import struct
 import tarfile
+import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
@@ -123,6 +125,63 @@ def _deb_control(path: Path) -> dict:
     return result
 
 
+def _msix_manifest(path: Path) -> dict:
+    """Read a bounded AppxManifest.xml from an MSIX/APPX ZIP container."""
+    result = {}
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = [name for name in archive.namelist() if name.lower().endswith("appxmanifest.xml")]
+            if not names:
+                return result
+            info = archive.getinfo(names[0])
+            if info.file_size > 2 * 1024 * 1024:
+                return result
+            raw = archive.read(names[0])
+        root = ET.fromstring(raw)
+        identity = next((node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "Identity"), None)
+        props = next((node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "Properties"), None)
+        app = next((node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "Application"), None)
+        if identity is not None:
+            result.update(name=_clean(identity.attrib.get("Name")), version=_clean(identity.attrib.get("Version")),
+                          publisher=_clean(identity.attrib.get("Publisher")), architecture=_clean(identity.attrib.get("ProcessorArchitecture")))
+        if props is not None:
+            for node in props:
+                tag = node.tag.rsplit("}", 1)[-1]
+                if tag == "DisplayName" and node.text:
+                    result["display_name"] = _clean(node.text)
+                elif tag == "PublisherDisplayName" and node.text and not result.get("publisher"):
+                    result["publisher"] = _clean(node.text)
+        if app is not None:
+            result["application_id"] = _clean(app.attrib.get("Id"))
+            result["executable"] = _clean(app.attrib.get("Executable"))
+        if result:
+            result["manifest_source"] = "AppxManifest.xml"
+    except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError):
+        pass
+    return result
+
+
+def _java_manifest(path: Path) -> dict:
+    result = {}
+    try:
+        with zipfile.ZipFile(path) as archive:
+            name = next((n for n in archive.namelist() if n.upper() == "META-INF/MANIFEST.MF"), None)
+            if not name or archive.getinfo(name).file_size > 512 * 1024:
+                return result
+            raw = archive.read(name).decode("utf-8", "replace")
+        for line in raw.splitlines():
+            if ": " not in line:
+                continue
+            key, value = line.split(": ", 1)
+            if key.lower() in {"implementation-title", "implementation-version", "implementation-vendor", "bundle-name", "bundle-version", "main-class"}:
+                result[key.lower().replace("-", "_")] = _clean(value)
+        if result:
+            result["manifest_source"] = "META-INF/MANIFEST.MF"
+    except (OSError, zipfile.BadZipFile, KeyError):
+        pass
+    return result
+
+
 def inspect_platform_file(path: Path) -> dict:
     """Inspect package and executable signatures/metadata. Never executes or mounts the item."""
     if not path.exists() or not path.is_file():
@@ -193,7 +252,17 @@ def inspect_platform_file(path: Path) -> dict:
                     result["notes"].append("PE version resource could not be read: " + _clean(exc, 180))
         elif ext in {".msi", ".msix", ".appx"}:
             result["format"] = ext[1:].upper()
-            result["notes"].append("Installer package recognised by extension; embedded package manifest parsing is not yet available.")
+            if ext in {".msix", ".appx"}:
+                manifest = _msix_manifest(path)
+                result.update({k: v for k, v in manifest.items() if k in {"name", "version", "publisher", "architecture"}})
+                if manifest:
+                    result["metadata_source"].append("AppxManifest.xml")
+                    result["confidence"] = "high"
+                    result["notes"].append("Display name: " + _clean(manifest.get("display_name")))
+                else:
+                    result["notes"].append("No readable AppxManifest.xml was found in the package.")
+            else:
+                result["notes"].append("MSI package signature recognised; Windows Installer database metadata is not parsed yet.")
         elif ext in {".wim", ".esd"}:
             result["format"] = ext[1:].upper()
         return result
@@ -262,6 +331,16 @@ def inspect_platform_file(path: Path) -> dict:
         result["platform"] = "Android/Java"
         result["item_type"] = "Java or Android package"
         result["format"] = ext[1:].upper()
+        if ext == ".jar":
+            manifest = _java_manifest(path)
+            result["name"] = manifest.get("implementation_title") or manifest.get("bundle_name") or ""
+            result["version"] = manifest.get("implementation_version") or manifest.get("bundle_version") or ""
+            result["publisher"] = manifest.get("implementation_vendor") or ""
+            if manifest:
+                result["metadata_source"].append("Java archive manifest")
+                result["confidence"] = "high"
+        else:
+            result["notes"].append("APK recognised. AndroidManifest.xml is often binary XML and needs a dedicated decoder for full metadata.")
         return result
     return result
 
