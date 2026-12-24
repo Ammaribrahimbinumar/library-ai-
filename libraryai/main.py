@@ -609,6 +609,47 @@ def get_image_thumbnail(file_id: int):
                     headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
+@app.post("/api/files/{file_id}/ocr-image")
+def ocr_image_file(file_id: int, languages: str = "eng+urd+ara"):
+    with connect() as db:
+        row = db.execute("""SELECT f.path,f.extension,r.path AS root_path
+            FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id=?""", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Indexed file not found")
+    if row["extension"].lower() not in SUPPORTED_IMAGE_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="This file type is not supported for image OCR")
+    path = Path(row["path"]).resolve()
+    root = Path(row["root_path"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(status_code=404, detail="Image is unavailable inside its registered folder")
+    try:
+        result = ocr_image(path, languages=languages)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    with connect() as db:
+        db.execute("""INSERT INTO image_ocr(file_id,text,words_json,layout_json,languages,word_count,ocr_at)
+            VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(file_id) DO UPDATE SET
+            text=excluded.text,words_json=excluded.words_json,layout_json=excluded.layout_json,
+            languages=excluded.languages,word_count=excluded.word_count,ocr_at=CURRENT_TIMESTAMP""",
+            (file_id, result["text"], json.dumps(result["words"], ensure_ascii=False),
+             json.dumps(result["layout"], ensure_ascii=False), result["languages"], result["word_count"]))
+    return {"file_id": file_id, "filename": path.name, **result}
+
+
+@app.get("/api/files/{file_id}/image-ocr")
+def get_image_ocr(file_id: int):
+    with connect() as db:
+        row = db.execute("SELECT * FROM image_ocr WHERE file_id=?", (file_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No image OCR result has been saved for this file")
+    data = dict(row)
+    data["words"] = json.loads(data.pop("words_json"))
+    data["layout"] = json.loads(data.pop("layout_json"))
+    return data
+
+
 @app.post("/api/files/{file_id}/identify-image")
 def identify_image_file(file_id: int, model: str = ""):
     with connect() as db:
@@ -622,8 +663,10 @@ def identify_image_file(file_id: int, model: str = ""):
     root=Path(row["root_path"]).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise HTTPException(status_code=404,detail="Image is unavailable inside its registered folder")
+    with connect() as db:
+        ocr_row = db.execute("SELECT text FROM image_ocr WHERE file_id=?", (file_id,)).fetchone()
     try:
-        result=identify_image(path,model=model or None)
+        result=identify_image(path,model=model or None,visible_text=ocr_row["text"] if ocr_row else "")
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc))
     except RuntimeError as exc:
