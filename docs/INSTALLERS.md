@@ -1,8 +1,6 @@
 # LibraryAI release downloads and installers
 
-The README at the repository root contains stable direct-download links for the latest release.
-
-Each successful version-tag release is intended to publish these exact assets:
+The latest published release is **v0.1.2**. The README contains direct links using GitHub's `releases/latest/download` route.
 
 | OS | Installer | Portable package |
 |---|---|---|
@@ -10,20 +8,29 @@ Each successful version-tag release is intended to publish these exact assets:
 | macOS (runner architecture) | `LibraryAI-macOS.dmg` | `LibraryAI-macOS-Portable.zip` |
 | Debian/Ubuntu Linux (runner architecture) | `LibraryAI-Linux.deb` | `LibraryAI-Linux-Portable.tar.gz` |
 
-Direct links use GitHub's `releases/latest/download/<asset-name>` route. They automatically point to the newest published release, so the README does not need to change for every version. They return 404 until a first release containing these assets exists.
+## Install
 
-## Publish a release
+- **Windows:** run the setup EXE. The installer is unsigned, so Windows SmartScreen may warn. Portable users must extract the complete ZIP folder before running `LibraryAI.exe`.
+- **macOS:** open the DMG and move the app to Applications. The app is unsigned and not notarised; Gatekeeper may block it. Do not bypass platform security unless you trust the release source.
+- **Debian/Ubuntu:** install with the package manager or `sudo apt install ./LibraryAI-Linux.deb`. The portable TAR.GZ contains the complete executable folder.
 
-Push a version tag such as `v0.2.0`, or open **Actions → Native desktop releases → Run workflow** and enter a version such as `v0.2.0`. Both routes build and smoke-test each OS, package the installer and portable version, and attach all packages to a GitHub Release. The manual workflow creates the release tag if it does not already exist.
+The packaged app launches a local web dashboard in the browser at `http://127.0.0.1:8000`; it is not yet a separate native WebView window. The server binds to localhost.
 
-## Installation notes
+## First launch and AI setup
 
-- **Windows:** run `LibraryAI-Windows-Setup.exe`. The installer is unsigned, so SmartScreen may display a warning. Portable ZIP users should extract the complete folder and run `LibraryAI.exe`.
-- **macOS:** open `LibraryAI-macOS.dmg` and move/open the app. The app is unsigned and not notarised, so Gatekeeper may block it. Only proceed if you trust the source and verify the release.
-- **Debian/Ubuntu:** install the DEB using the system package installer or `sudo apt install ./LibraryAI-Linux.deb`. The portable TAR.GZ contains the executable folder.
+LibraryAI downloads a managed Ollama runtime and Qwen2.5-VL 3B model on first launch when a compatible local runtime/model is not already available. Internet is needed for this one-time setup. The model download is about 3.2 GB; allow roughly 8 GB free for download and extraction. Once ready, prompts and supported image analysis run locally and work offline. The AI panel shows status and retry controls. First-run model download is not covered by the packaged-app smoke test.
 
-These packages do not include optional external tools such as Tesseract, Ollama, FFmpeg/FFprobe or ClamAV. They do not delete the user's catalogue or original files when the app is uninstalled. No duplicate files are automatically deleted.
+Optional external tools are separate: Tesseract OCR and language data (English/Urdu/Arabic), FFmpeg/FFprobe, ClamAV, msitools and unsquashfs. The app remains usable without them; the corresponding optional feature reports when a tool is unavailable.
 
-## Current limitations
+## Build and release
 
-Windows setup is not code-signed. macOS is not Developer ID signed or notarised. Linux AppImage and RPM packages are not yet provided. Releases target the architecture of the corresponding GitHub-hosted runner; architecture availability is recorded in release notes.
+Push a version tag such as `v0.2.0`, or run **Actions → Native desktop releases** with a version input. The workflow builds and smoke-tests Windows, macOS and Linux packages and attaches the assets to a GitHub Release. Builds target the architecture of the corresponding GitHub-hosted runner.
+
+## Security and known packaging limitations
+
+- Windows installer is not code-signed.
+- macOS app is not Developer ID signed or notarised.
+- Linux AppImage and RPM packages are not currently published.
+- Release smoke tests verify packaged startup and API health, not every feature or the first-run AI download.
+- Uninstalling does not intentionally remove the user's catalogue database or original library files.
+- Duplicate files are never automatically deleted.
