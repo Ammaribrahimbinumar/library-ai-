@@ -4,6 +4,13 @@ import sys
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
+ASSETS = ROOT / "assets"
+if sys.platform == "win32":
+    APP_ICON = str(ASSETS / "libraryai.ico")
+elif sys.platform == "darwin":
+    APP_ICON = str(ASSETS / "libraryai.icns")
+else:
+    APP_ICON = str(ASSETS / "libraryai.png")
 fitz_datas, fitz_binaries, fitz_hidden = collect_all("pymupdf")
 zstd_datas, zstd_binaries, zstd_hidden = collect_all("zstandard")
 hidden = (fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
@@ -25,7 +32,7 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [], exclude_binaries=True, name="LibraryAI",
     debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
-    console=False,
+    console=False, icon=APP_ICON,
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="LibraryAI")
 
@@ -57,9 +64,11 @@ if sys.platform == "darwin":
         coll,
         name="LibraryAI.app",
         bundle_identifier="org.paksparks.libraryai",
+        icon=str(ASSETS / "libraryai.icns"),
         info_plist={
             "CFBundleName": "LibraryAI",
             "CFBundleDisplayName": "LibraryAI",
+            "CFBundleIconFile": "libraryai.icns",
             "CFBundleShortVersionString": "0.1.0",
             "CFBundleVersion": "0.1.0",
             "LSMinimumSystemVersion": "10.15",
