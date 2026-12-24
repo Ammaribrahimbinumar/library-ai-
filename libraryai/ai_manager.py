@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -224,6 +225,7 @@ def _download_runtime() -> Path:
     if install_dir.exists():
         shutil.rmtree(install_dir)
     _extract_archive(archive, kind, install_dir)
+    archive.unlink(missing_ok=True)
     candidates = list(install_dir.rglob("ollama.exe" if sys.platform == "win32" else "ollama"))
     binary = next((p for p in candidates if p.is_file()), None)
     if binary is None:
@@ -299,7 +301,8 @@ def _setup_worker() -> None:
              error=None, started_at=time.time(), finished_at=None)
         from . import ollama as ollama_module
         existing_url = ollama_module.ollama_url()
-        version = _api_version(existing_url)
+        existing_host = (urlsplit(existing_url).hostname or "").lower()
+        version = _api_version(existing_url) if existing_host in {"localhost", "127.0.0.1", "::1"} else (0,)
         if version >= MIN_OLLAMA_VERSION:
             url = existing_url
             source = "existing"
