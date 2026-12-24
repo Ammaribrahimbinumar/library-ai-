@@ -336,6 +336,46 @@ def _apk_manifest(path: Path) -> dict:
     return result
 
 
+def _dmg_info(path: Path) -> dict:
+    """Read the UDIF trailer and bounded XML property list from a macOS disk image."""
+    result = {"filesystem": "UDIF", "volume_label": "", "image_variant": "", "sector_count": 0}
+    try:
+        size = path.stat().st_size
+        if size < 512:
+            return {}
+        trailer = _read_at(path, size - 512, 512)
+        if len(trailer) != 512 or trailer[:4] != b"koly":
+            return {}
+        result["image_variant"] = str(struct.unpack(">I", trailer[352:356])[0])
+        result["sector_count"] = int(struct.unpack(">Q", trailer[356:364])[0])
+        xml_offset, xml_length = struct.unpack(">QQ", trailer[488:504])
+        if 0 < xml_length <= 16 * 1024 * 1024 and xml_offset + xml_length <= size:
+            xml = _read_at(path, xml_offset, xml_length)
+            info = plistlib.loads(xml)
+            if isinstance(info, dict):
+                def find_value(value, wanted):
+                    if isinstance(value, dict):
+                        for key, child in value.items():
+                            if str(key).lower().replace("_", "-") in wanted and isinstance(child, (str, int)):
+                                return str(child)
+                            found = find_value(child, wanted)
+                            if found:
+                                return found
+                    elif isinstance(value, list):
+                        for child in value:
+                            found = find_value(child, wanted)
+                            if found:
+                                return found
+                    return ""
+                label = find_value(info, {"volume-name", "volumename", "volume-label"})
+                if label:
+                    result["volume_label"] = _clean(label)
+                result["metadata_source"] = "UDIF XML property list"
+    except (OSError, struct.error, plistlib.InvalidFileException, ValueError, TypeError):
+        return {}
+    return result
+
+
 def _xar_package_info(path: Path) -> dict:
     """Read the XAR table of contents and PackageInfo metadata from a macOS PKG."""
     result = {}
@@ -540,13 +580,13 @@ def inspect_platform_file(path: Path) -> dict:
         result["item_type"] = "macOS installer or disk image"
         result["format"] = ext[1:].upper()
         if ext == ".dmg":
-            try:
-                trailer = _read_at(path, max(0, size - 512), min(512, size))
-                if b"koly" in trailer:
-                    result["metadata_source"].append("Apple UDIF trailer signature")
-                    result["confidence"] = "medium"
-            except OSError:
-                pass
+            dmg = _dmg_info(path)
+            if dmg:
+                result.update({k: v for k, v in dmg.items() if v not in ("", None)})
+                result["metadata_source"].append(dmg.get("metadata_source", "Apple UDIF trailer"))
+                result["confidence"] = "high" if dmg.get("volume_label") else "medium"
+            else:
+                result["notes"].append("UDIF trailer not found or its metadata could not be decoded.")
         else:
             try:
                 if _read_at(path, 0, 4) == b"xar!":
