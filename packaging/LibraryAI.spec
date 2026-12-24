@@ -1,12 +1,15 @@
 # PyInstaller onedir build. Runtime data is stored in the user's data directory.
+from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
+
+ROOT = Path(SPECPATH).resolve().parent.parent
 
 fitz_datas, fitz_binaries, fitz_hidden = collect_all("fitz")
 hidden = (fitz_hidden + collect_submodules("uvicorn") + collect_submodules("fastapi")
           + collect_submodules("libraryai"))
 
 a = Analysis(
-    ["run_libraryai.py"],
+    [str(ROOT / "run_libraryai.py")],
     pathex=[],
     binaries=fitz_binaries,
     datas=fitz_datas,
