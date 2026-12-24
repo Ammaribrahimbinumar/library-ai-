@@ -19,7 +19,8 @@
 - [x] Normalized document fingerprints and near-duplicate book/document review
 - [x] Unsorted/review queue for uncertain catalogue items
 - [x] Rotation- and centre-crop-aware perceptual image matching
-- [ ] OCR layout understanding and semantic circuit-component recognition
+- [x] Image OCR with word bounding boxes and reading-order line layout
+- [ ] Advanced OCR layout understanding and semantic circuit-component recognition
 
 ## Milestone 3 — Storage and safe organisation
 - [x] Storage analytics by root, category and extension
@@ -49,7 +50,7 @@
 - [x] Optional user-triggered local ClamAV scanning (no auto-quarantine or deletion)
 
 ## Milestone 5 — Drive and desktop experience
-- [x] Windows volume serial identity where available; OS device ID on macOS/Linux, drive capacity and changed-identity warning
+- [x] Windows volume serial, macOS volume/media UUID and Linux volume UUID/disk serial where available; OS device-ID fallback, drive capacity and changed-identity warning
 - [x] Drive availability/reconnect checks at registered paths
 - [x] First-run setup status endpoint and setup documentation
 - [x] Windows launcher script and initial PyInstaller build recipe
