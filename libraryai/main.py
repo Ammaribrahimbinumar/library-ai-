@@ -22,7 +22,7 @@ from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
 from .organizer import destination_for, suggested_filename, classification_details
 from .image_intelligence import inspect_image as inspect_image_file_data, hash_distance, thumbnail_bytes, SUPPORTED_IMAGE_EXTENSIONS
-from .advanced_intelligence import router as advanced_router, initialize_advanced_database, start_backup_scheduler
+from .advanced_intelligence import router as advanced_router, initialize_advanced_database, start_backup_scheduler, assert_registered_drive_identity
 import shutil
 import threading
 
@@ -144,6 +144,7 @@ def start_registered_root_scan(root_id: int, hash_files: bool = True):
         if not path.exists() or not path.is_dir():
             db.execute("UPDATE roots SET is_available=0 WHERE id=?", (root_id,))
             raise HTTPException(status_code=409, detail="Registered drive or folder is unavailable")
+        assert_registered_drive_identity(root_id, path)
         job_id = db.execute("INSERT INTO scan_jobs(root_id,status,message) VALUES (?,'queued','Waiting to start')", (root_id,)).lastrowid
     worker = threading.Thread(target=_scan_worker, args=(root_id,job_id,hash_files), daemon=True)
     worker.start()
