@@ -206,6 +206,8 @@ def test_changed_drive_identity_requires_explicit_acknowledgement(tmp_path, monk
         assert refreshed['roots'][0]['identity_changed'] is True
         identities = client.get('/api/drives/identities').json()
         assert identities[0]['identity_changed'] == 1
+        blocked = client.post(f"/api/roots/{root['id']}/scan")
+        assert blocked.status_code == 409
         acknowledged = client.post('/api/drives/acknowledge-identity', params={'root_id':root['id']})
         assert acknowledged.status_code == 200
         identities = client.get('/api/drives/identities').json()
