@@ -1,7 +1,7 @@
 from __future__ import annotations
 import os
 from pathlib import Path
-import fitz
+import pymupdf as fitz
 import pytesseract
 from PIL import Image
 
