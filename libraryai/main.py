@@ -17,6 +17,7 @@ from .ocr import ocr_pdf, ocr_status
 from .image_ocr import ocr_image
 from .ollama import ollama_status, identify_document, identify_image
 from .ai_manager import setup_status as ai_setup_status, start_setup as start_ai_setup, auto_start_setup
+from .library_assistant import make_plan as make_library_plan, validate_selection as validate_library_selection
 from .book_identification import identify_book_pdf
 from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIONS
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
@@ -69,6 +70,23 @@ class OrganiseInput(BaseModel):
     root_id: int
     file_ids: list[int] = Field(default_factory=list, max_length=10000)
     rename_suggested: bool = False
+
+class AssistantPlanInput(BaseModel):
+    prompt: str = Field(min_length=1, max_length=3000)
+    history: list[dict] = Field(default_factory=list, max_length=12)
+
+
+class AssistantSelection(BaseModel):
+    path: str = Field(min_length=1, max_length=2000)
+    collection_name: str = Field(min_length=1, max_length=80)
+    collection_description: str = Field(default="", max_length=500)
+    label: str = Field(default="", max_length=120)
+    reason: str = Field(default="", max_length=500)
+
+
+class AssistantApplyInput(BaseModel):
+    selections: list[AssistantSelection] = Field(min_length=1, max_length=40)
+
 
 
 @app.get("/api/health")
@@ -494,6 +512,62 @@ def get_ai_setup_status():
 @app.post("/api/ai/setup/start")
 def begin_ai_setup():
     return start_ai_setup()
+
+@app.get("/api/assistant/candidates")
+def assistant_candidates():
+    from .library_assistant import discover_candidates
+    return discover_candidates()
+
+
+@app.post("/api/assistant/plan")
+def assistant_plan(payload: AssistantPlanInput):
+    status = ai_setup_status()
+    if not status.get("model_ready"):
+        raise HTTPException(status_code=503, detail="Local AI is still setting up. Wait until the AI panel says AI ready.")
+    try:
+        return make_library_plan(payload.prompt, payload.history)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/assistant/apply")
+def assistant_apply(payload: AssistantApplyInput):
+    results = []
+    for selection in payload.selections:
+        path = Path(selection.path).expanduser()
+        if not validate_library_selection(str(path.resolve())) or not path.is_dir():
+            raise HTTPException(status_code=400, detail=f"Folder is no longer available or was not discovered: {selection.path}")
+        name = selection.collection_name.strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="Collection name cannot be blank.")
+        with connect() as db:
+            collection = db.execute("SELECT id FROM collections WHERE name=?", (name,)).fetchone()
+            if collection is None:
+                collection_id = db.execute("INSERT INTO collections(name,description) VALUES (?,?)",
+                    (name, selection.collection_description.strip())).lastrowid
+            else:
+                collection_id = collection["id"]
+            existing = db.execute("SELECT id,collection_id FROM roots WHERE path=? ORDER BY id LIMIT 1",
+                                  (str(path.resolve()),)).fetchone()
+            if existing:
+                root_id = existing["id"]
+                already_registered = True
+            else:
+                root_id = db.execute("INSERT INTO roots(collection_id,path,label) VALUES (?,?,?)",
+                    (collection_id, str(path.resolve()), selection.label.strip() or path.name)).lastrowid
+                already_registered = False
+        try:
+            scan = start_registered_root_scan(root_id)
+            results.append({"path": str(path.resolve()), "collection": name, "root_id": root_id,
+                            "already_registered": already_registered, "scan": scan})
+        except HTTPException as exc:
+            results.append({"path": str(path.resolve()), "collection": name, "root_id": root_id,
+                            "already_registered": already_registered, "scan_error": exc.detail})
+    return {"message": "AI-selected folders have been registered. Read-only scans have been started where possible.",
+            "items": results}
+
 
 
 @app.post("/api/files/{file_id}/identify")
@@ -1016,6 +1090,14 @@ pre{font:12px/1.45 Consolas,"Courier New",monospace}
 </style></head><body>
 <header><div class="brand"><div class="logo">L</div><div><h1>LibraryAI</h1><p>Your private, intelligent digital library</p></div></div><div class="status">● Running locally</div></header>
 <main><section class="welcome"><h2>Your library, in one place.</h2><p>Build one searchable catalogue across books, drives, media and projects.</p></section>
+<section class="panel" id="libraryAssistant" style="margin:16px 0;border:1px solid #b9cce5">
+<div class="row" style="justify-content:space-between;align-items:center"><h3><span class="heading-icon">✨</span> Set up your library with AI</h3><span class="muted" id="assistantStatus">Ready when local AI is ready</span></div>
+<p class="muted">Describe what you have in plain language. LibraryAI will discover likely folders and drives, ask questions if needed, then suggest collection names and select folders for you. No manual path entry or collection creation.</p>
+<textarea id="assistantPrompt" rows="3" placeholder="Example: I have my personal study books and notes, plus my uncle's external SSD with Urdu/Arabic books, Islamic lectures, Quran audio, movies and electronics projects. Keep our libraries separate."></textarea>
+<div class="row" style="justify-content:flex-end;margin-top:8px"><button id="assistantAsk">Ask LibraryAI</button></div>
+<div id="assistantConversation" style="margin-top:12px"></div>
+<div id="assistantPlan" style="margin-top:12px"></div>
+</section>
 <section class="grid">
 <div class="metric"><div class="label">INDEXED FILES</div><div class="value" id="files">—</div></div>
 <div class="metric"><div class="label">REGISTERED FOLDERS</div><div class="value" id="rootsCount">—</div></div>
@@ -1062,6 +1144,53 @@ const fmt=n=>new Intl.NumberFormat().format(n||0);
 const bytes=n=>{if(!n)return "0 B";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(1)+" "+u[i]};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(url,opts){const r=await fetch(url,{headers:{"Content-Type":"application/json"},...opts});const d=await r.json();if(!r.ok)throw Error(d.detail||"Request failed");return d}
+let assistantHistory=[];
+let assistantSelections=[];
+function renderAssistantPlan(){
+ const box=document.getElementById("assistantPlan");
+ if(!assistantSelections.length){box.innerHTML="";return}
+ box.innerHTML='<div class="item"><strong>AI-selected folders</strong><p class="muted">Review the suggested selections. Uncheck anything you do not want included.</p>'+assistantSelections.map((x,i)=>'<label style="display:block;border-top:1px solid #e3e8ef;padding:10px 0"><input type="checkbox" class="assistantChoice" data-index="'+i+'" checked> <strong>'+esc(x.label||x.path)+'</strong><div class="muted">'+esc(x.path)+'</div><div class="muted">Collection: '+esc(x.collection_name)+' · '+esc(x.reason||"")+'</div></label>').join("")+'<button id="assistantApply" style="margin-top:10px">Register selected folders & start read-only scans</button></div>';
+ document.getElementById("assistantApply").onclick=applyAssistantPlan;
+}
+async function askLibraryAssistant(){
+ const input=document.getElementById("assistantPrompt"),promptText=input.value.trim();
+ if(!promptText)return alert("Describe your libraries or answer LibraryAI’s question first.");
+ const status=document.getElementById("assistantStatus"),conversation=document.getElementById("assistantConversation");
+ status.textContent="Thinking locally…";
+ assistantHistory.push({role:"user",content:promptText});
+ conversation.innerHTML+='<div class="item"><strong>You</strong><div>'+esc(promptText)+'</div></div>';
+ input.value="";
+ try{
+  const result=await api("/api/assistant/plan",{method:"POST",body:JSON.stringify({prompt:promptText,history:assistantHistory.slice(0,-1)})});
+  assistantHistory.push({role:"assistant",content:result.message||""});
+  conversation.innerHTML+='<div class="item"><strong>LibraryAI</strong><div>'+esc(result.message||"")+'</div>'+(result.questions||[]).map(q=>'<p><strong>'+esc(q)+'</strong></p>').join("")+'</div>';
+  assistantSelections=result.selections||[];
+  if(result.questions&&result.questions.length){
+   status.textContent="I need a little more information";
+   document.getElementById("assistantPrompt").placeholder="Type your answer here…";
+  }else if(assistantSelections.length){
+   status.textContent="Folder choices ready — review below";
+   renderAssistantPlan();
+  }else status.textContent="No folders selected yet";
+ }catch(e){
+  assistantHistory.pop();
+  status.textContent="Could not prepare a plan";
+  conversation.innerHTML+='<div class="item" style="color:#a33">'+esc(e.message)+'</div>';
+ }
+}
+async function applyAssistantPlan(){
+ const checked=[...document.querySelectorAll(".assistantChoice:checked")].map(el=>assistantSelections[Number(el.dataset.index)]);
+ if(!checked.length)return alert("Select at least one folder.");
+ if(!confirm("Register "+checked.length+" AI-selected folder(s) and start read-only scans? LibraryAI will catalogue files but will not move, rename or delete them."))return;
+ const btn=document.getElementById("assistantApply");btn.disabled=true;btn.textContent="Registering and starting scans…";
+ try{
+  const result=await api("/api/assistant/apply",{method:"POST",body:JSON.stringify({selections:checked})});
+  document.getElementById("assistantConversation").innerHTML+='<div class="item"><strong>Setup started</strong><div>'+esc(result.message)+'</div>'+result.items.map(x=>'<div class="muted">'+esc(x.path)+' · '+esc(x.collection)+(x.scan?' · Scan '+esc(x.scan.status):' · '+esc(x.scan_error||""))+'</div>').join("")+'</div>';
+  assistantSelections=[];document.getElementById("assistantPlan").innerHTML="";await load();await loadDriveStatus();
+ }catch(e){alert(e.message);btn.disabled=false;btn.textContent="Register selected folders & start read-only scans"}
+}
+document.getElementById("assistantAsk").onclick=askLibraryAssistant;
+document.getElementById("assistantPrompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();askLibraryAssistant()}});
 async function load(){const values=await Promise.all([api("/api/stats"),api("/api/collections"),api("/api/roots")]);const s=values[0],c=values[1],r=values[2];
 document.getElementById("files").textContent=fmt(s.files);document.getElementById("rootsCount").textContent=fmt(s.roots);document.getElementById("dups").textContent=fmt(s.duplicate_groups);document.getElementById("size").textContent=bytes(s.bytes);
 document.getElementById("collections").innerHTML=c.length?c.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+fmt(x.files_count)+' files · '+fmt(x.roots_count)+' folders</div></div>').join(""):'<div class="empty">Create a collection to get started.</div>';
