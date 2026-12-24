@@ -12,10 +12,11 @@ from pathlib import Path
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
+    dist_root = Path(os.environ.get("LIBRARYAI_SMOKE_DIST_DIR", str(root / "dist")))
     candidates = [
-        root / "dist" / "LibraryAI.app" / "Contents" / "MacOS" / "LibraryAI",
-        root / "dist" / "LibraryAI" / "LibraryAI.exe",
-        root / "dist" / "LibraryAI" / "LibraryAI",
+        dist_root / "LibraryAI.app" / "Contents" / "MacOS" / "LibraryAI",
+        dist_root / "LibraryAI" / "LibraryAI.exe",
+        dist_root / "LibraryAI" / "LibraryAI",
     ]
     executable = next((path for path in candidates if path.is_file()), None)
     if executable is None:
