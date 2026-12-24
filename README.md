@@ -2,17 +2,17 @@
 
 ## Download LibraryAI
 
-**Choose your operating system:**
+Pick your operating system and download the installer. Portable versions are also provided.
 
-| Platform | Installer (recommended) | Portable download |
+| Platform | Recommended installer | Portable version |
 |---|---|---|
-| Windows 10/11 (64-bit) | [Download Windows Setup (.exe)](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Setup.exe) | [Portable ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Portable.zip) |
-| macOS | [Download macOS disk image (.dmg)](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS.dmg) | [Portable app ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS-Portable.zip) |
-| Debian / Ubuntu Linux | [Download Linux package (.deb)](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux.deb) | [Portable TAR.GZ](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux-Portable.tar.gz) |
+| 🪟 **Windows 10/11 (64-bit)** | [**Windows Setup (.exe)**](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Setup.exe) | [Portable ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Windows-Portable.zip) |
+| 🍎 **macOS** | [**macOS Disk Image (.dmg)**](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS.dmg) | [Portable app ZIP](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-macOS-Portable.zip) |
+| 🐧 **Debian / Ubuntu Linux** | [**Linux Package (.deb)**](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux.deb) | [Portable TAR.GZ](https://github.com/Ammaribrahimbinumar/library-ai-/releases/latest/download/LibraryAI-Linux-Portable.tar.gz) |
 
-[**View all releases and version notes**](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
+[**Browse all releases, versions and release notes**](https://github.com/Ammaribrahimbinumar/library-ai-/releases)
 
-> These download links become active after the first successful tagged release. Windows and macOS packages are currently unsigned; macOS is not notarised. Linux DEB is for Debian-based distributions. Check the release notes for supported architectures and installation instructions.
+> **Release availability:** the direct links automatically download the newest matching release asset. They will work once the first tagged release finishes successfully. Windows and macOS builds are currently unsigned; macOS is not notarised. Linux installer targets Debian-based distributions. See [installer and safety notes](docs/INSTALLERS.md).
 
 ---
 
