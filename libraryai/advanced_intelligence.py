@@ -36,6 +36,12 @@ def initialize_advanced_database() -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_doc_fingerprint_hash ON document_fingerprints(content_hash);
         CREATE INDEX IF NOT EXISTS idx_doc_title_author ON document_fingerprints(title_key,author_key);
+        CREATE TABLE IF NOT EXISTS image_hash_variants (
+          file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+          variant TEXT NOT NULL, perceptual_hash TEXT NOT NULL,
+          PRIMARY KEY(file_id,variant)
+        );
+        CREATE INDEX IF NOT EXISTS idx_image_variant_hash ON image_hash_variants(perceptual_hash);
         CREATE TABLE IF NOT EXISTS drive_identity (
           root_id INTEGER PRIMARY KEY REFERENCES roots(id) ON DELETE CASCADE,
           device_id TEXT NOT NULL DEFAULT '', filesystem TEXT NOT NULL DEFAULT '',
@@ -181,6 +187,9 @@ def index_image_fingerprints(root_id: int | None = None, limit: int = 10000):
                     image_format=excluded.image_format,perceptual_hash=excluded.perceptual_hash,
                     inspected_at=CURRENT_TIMESTAMP,inspection_status='complete',error=NULL""",
                     (row["id"], meta["width"], meta["height"], meta["format"], meta["perceptual_hash"]))
+                db.execute("DELETE FROM image_hash_variants WHERE file_id=?", (row["id"],))
+                db.executemany("INSERT INTO image_hash_variants(file_id,variant,perceptual_hash) VALUES (?,?,?)",
+                    [(row["id"], key, value) for key, value in meta.get("variant_hashes", {}).items()])
             indexed += 1
         except Exception as exc:
             errors.append({"file_id": row["id"], "error": str(exc)[:160]})
@@ -190,33 +199,41 @@ def index_image_fingerprints(root_id: int | None = None, limit: int = 10000):
 
 
 @router.get("/images/similar-groups")
-def similar_image_groups(threshold: int = 8, limit: int = 3000):
+def similar_image_groups(threshold: int = 8, limit: int = 1200):
     threshold = max(0, min(int(threshold), 16))
-    limit = max(1, min(limit, 10000))
+    limit = max(1, min(limit, 2000))
     with connect() as db:
         rows = db.execute("""SELECT im.file_id,im.perceptual_hash,f.name,f.path,f.root_id,r.label AS root_label
             FROM image_metadata im JOIN files f ON f.id=im.file_id JOIN roots r ON r.id=f.root_id
             WHERE f.scan_status<>'missing' AND im.perceptual_hash<>'' ORDER BY im.file_id LIMIT ?""", (limit,)).fetchall()
+        variant_rows = db.execute("""SELECT v.file_id,v.perceptual_hash FROM image_hash_variants v
+            JOIN files f ON f.id=v.file_id WHERE f.scan_status<>'missing'""").fetchall()
     data = [dict(x) for x in rows]
+    variants: dict[int, list[str]] = {}
+    for row in variant_rows:
+        variants.setdefault(row["file_id"], []).append(row["perceptual_hash"])
+    for item in data:
+        variants.setdefault(item["file_id"], [item["perceptual_hash"]])
     groups, used = [], set()
-    for i, a in enumerate(data):
-        if a["file_id"] in used:
+    for i, first in enumerate(data):
+        if first["file_id"] in used:
             continue
         matches = []
-        for b in data[i+1:]:
-            if b["file_id"] in used:
+        first_hashes = variants[first["file_id"]]
+        for second in data[i+1:]:
+            if second["file_id"] in used:
                 continue
-            distance = hash_distance(a["perceptual_hash"], b["perceptual_hash"])
+            distance = min(hash_distance(x, y) for x in first_hashes for y in variants[second["file_id"]])
             if distance <= threshold:
-                matches.append({"file_id": b["file_id"], "name": b["name"], "path": b["path"],
-                                "root_label": b["root_label"], "distance": distance})
-                used.add(b["file_id"])
+                matches.append({"file_id": second["file_id"], "name": second["name"], "path": second["path"],
+                                "root_label": second["root_label"], "distance": distance})
+                used.add(second["file_id"])
         if matches:
-            used.add(a["file_id"])
-            groups.append({"file": {"file_id": a["file_id"], "name": a["name"], "path": a["path"],
-                                    "root_label": a["root_label"]}, "matches": matches})
+            used.add(first["file_id"])
+            groups.append({"file": {"file_id": first["file_id"], "name": first["name"], "path": first["path"],
+                                    "root_label": first["root_label"]}, "matches": matches})
     return {"threshold": threshold, "groups": groups,
-            "note": "Perceptual matches can be false positives or miss rotated/cropped variants. Review manually."}
+            "note": "Rotation and center-crop variants improve matching but may increase false positives. Review manually."}
 
 @router.get("/media/similar")
 def similar_media(limit: int = 1000):
