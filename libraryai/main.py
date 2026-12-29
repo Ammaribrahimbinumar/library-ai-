@@ -1369,7 +1369,7 @@ async function quarantineIds(ids,keep){
  if(!ids.length)return alert("Select at least one duplicate copy to quarantine.");
  if(ids.includes(keep))return alert("The suggested keep copy is protected.");
  if(!confirm("Move "+ids.length+" exact duplicate file(s) into LibraryAI quarantine? They will not be permanently deleted and can be restored."))return;
- try{const d=await api("/api/duplicates/quarantine",{method:"POST",body:JSON.stringify({file_ids:ids,keep_file_id:keep})});alert(d.message+"\nMoved: "+d.count+" · Skipped: "+d.skipped.length);await loadDuplicates();}catch(e){alert(e.message)}
+ try{const d=await api("/api/duplicates/quarantine",{method:"POST",body:JSON.stringify({file_ids:ids,keep_file_id:keep})});alert(d.message+"\\nMoved: "+d.count+" · Skipped: "+d.skipped.length);await loadDuplicates();}catch(e){alert(e.message)}
 }
 async function reviewDuplicate(hash,suggested,ids){
  const keep=prompt("Enter the file ID to keep (listed below), or leave blank to record that you reviewed the group without choosing.",String(suggested));
