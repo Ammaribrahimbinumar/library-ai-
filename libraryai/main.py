@@ -1439,14 +1439,14 @@ async function runAiImage(id){
  if(settings.provider==="local"){
   const status=await api("/api/ai/ollama");
   if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
-  model=prompt("Choose an Ollama vision model. Installed models:\n"+status.models.join("\n"),status.default_model||status.models[0]||"");
+  model=prompt("Choose an Ollama vision model. Installed models:\\n"+status.models.join("\\n"),status.default_model||status.models[0]||"");
   if(model===null||!model.trim())return;
  }
  if(!confirm("Analyse this image using the selected AI provider? The image file will not be changed."))return;
  try{
   const d=await api("/api/files/"+id+"/identify-image?model="+encodeURIComponent(model),{method:"POST"});
   const s=d.suggestion;
-  alert("AI suggestion via "+(d.provider||"AI")+" (confidence "+Math.round(s.confidence*100)+"%)\nImage type: "+(s.image_type||"Unknown")+"\nCategory: "+(s.category||"Unknown")+"\nCircuit name: "+(s.circuit_name||"Not identified")+"\nCircuit type: "+(s.circuit_type||"")+"\nPurpose: "+(s.circuit_purpose||"")+"\nMajor components: "+((s.major_components||[]).join(", ")||"Not clear")+"\nInput / output: "+(s.input_output||"Not clear")+"\nSuggested filename: "+(s.suggested_filename||s.title||"Needs review")+"\nVisible labels: "+((s.visible_labels||[]).join(", ")||"None read")+"\n\n"+(s.reasoning||"")+(d.fallback_reason?"\n\nGemini unavailable; local fallback used: "+d.fallback_reason:""));
+  alert("AI suggestion via "+(d.provider||"AI")+" (confidence "+Math.round(s.confidence*100)+"%)\\nImage type: "+(s.image_type||"Unknown")+"\\nCategory: "+(s.category||"Unknown")+"\\nCircuit name: "+(s.circuit_name||"Not identified")+"\\nCircuit type: "+(s.circuit_type||"")+"\\nPurpose: "+(s.circuit_purpose||"")+"\\nMajor components: "+((s.major_components||[]).join(", ")||"Not clear")+"\\nInput / output: "+(s.input_output||"Not clear")+"\\nSuggested filename: "+(s.suggested_filename||s.title||"Needs review")+"\\nVisible labels: "+((s.visible_labels||[]).join(", ")||"None read")+"\\n\\n"+(s.reasoning||"")+(d.fallback_reason?"\\n\\nGemini unavailable; local fallback used: "+d.fallback_reason:""));
  }catch(e){alert(e.message)}
 }
 async function runAiIdentify(id){
@@ -1456,14 +1456,14 @@ async function runAiIdentify(id){
  if(settings.provider==="local"){
   const status=await api("/api/ai/ollama");
   if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
-  model=prompt("Choose a local Ollama model. Installed models:\n"+status.models.join("\n"),status.default_model||status.models[0]||"");
+  model=prompt("Choose a local Ollama model. Installed models:\\n"+status.models.join("\\n"),status.default_model||status.models[0]||"");
   if(model===null||!model.trim())return;
  }
  if(!confirm("Ask the selected AI provider to identify this document? Suggestions are saved separately and will not rename or modify files."))return;
  try{
   const d=await api("/api/files/"+id+"/identify?model="+encodeURIComponent(model),{method:"POST"});
   const s=d.suggestion;
-  alert("AI suggestion via "+(d.provider||"AI")+" (confidence "+Math.round(s.confidence*100)+"%)\nTitle: "+s.title+"\nAuthor: "+s.author+"\nPublisher: "+s.publisher+"\nEdition: "+s.edition+"\nLanguage: "+s.language+"\nCategory: "+s.category+"\n\n"+s.reasoning+(d.fallback_reason?"\n\nGemini unavailable; local fallback used: "+d.fallback_reason:""));
+  alert("AI suggestion via "+(d.provider||"AI")+" (confidence "+Math.round(s.confidence*100)+"%)\\nTitle: "+s.title+"\\nAuthor: "+s.author+"\\nPublisher: "+s.publisher+"\\nEdition: "+s.edition+"\\nLanguage: "+s.language+"\\nCategory: "+s.category+"\\n\\n"+s.reasoning+(d.fallback_reason?"\\n\\nGemini unavailable; local fallback used: "+d.fallback_reason:""));
  }catch(e){alert(e.message)}
 }
 async function runOcr(id){
