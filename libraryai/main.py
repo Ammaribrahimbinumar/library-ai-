@@ -1394,17 +1394,22 @@ async function inspectMedia(id){
 }
 
 async function identifyBook(id){
- const status=await api("/api/ai/ollama");
- const defaultModel=status.available?(status.default_model||status.models[0]||""):"";
+ const settings=await api("/api/ai/provider");
+ if(settings.provider!=="local"&&!confirm("Gemini will receive text from up to the opening 12 pages of this selected PDF. Continue?"))return;
  let model="";
- if(status.available){
-  model=prompt("Choose a local model. It will examine the opening pages and stop once title and author are identified.",defaultModel);
-  if(model===null||!model.trim())return;
+ if(settings.provider==="local"){
+  const status=await api("/api/ai/ollama");
+  const defaultModel=status.available?(status.default_model||status.models[0]||""):"";
+  if(status.available){
+   model=prompt("Choose a local model. It will examine the opening pages and stop once title and author are identified.",defaultModel);
+   if(model===null||!model.trim())return;
+  }else if(!confirm("Ollama is not reachable. Continue and let LibraryAI report the local AI error?"))return;
  }
+ if(!confirm("Identify this book? LibraryAI will examine only its opening pages and will not modify the PDF."))return;
  try{
-  const d=await api("/api/files/"+id+"/identify-book?model="+encodeURIComponent(model.trim()),{method:"POST"});
+  const d=await api("/api/files/"+id+"/identify-book?model="+encodeURIComponent(model),{method:"POST"});
   const s=d.suggestion||{};
-  alert("Book identification complete\\nTitle: "+(s.title||"Unknown")+"\\nAuthor: "+(s.author||"Unknown")+"\\nPublisher: "+(s.publisher||"Unknown")+"\\nEdition: "+(s.edition||"Unknown")+"\\nConfidence: "+Math.round((s.confidence||0)*100)+"%\\nPages examined: "+d.pages_examined+"\\nMethod: "+d.method+"\\n"+(d.needs_review?"Needs manual review.":""));
+  alert("Book identification complete via "+(d.provider||"AI")+"\nTitle: "+(s.title||"Unknown")+"\nAuthor: "+(s.author||"Unknown")+"\nPublisher: "+(s.publisher||"Unknown")+"\nEdition: "+(s.edition||"Unknown")+"\nConfidence: "+Math.round((s.confidence||0)*100)+"%\nPages examined: "+d.pages_examined+"\nMethod: "+d.method+(d.fallback_reason?"\nGemini unavailable; local fallback used: "+d.fallback_reason:"")+(d.needs_review?"\nNeeds manual review.":""));
  }catch(e){alert(e.message)}
 }
 
