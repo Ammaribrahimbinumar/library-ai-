@@ -250,7 +250,7 @@ The development version adds three selectable AI modes in **AI Provider Settings
 - **Gemini Cloud** sends only the selected document's extracted text or selected image to Google's Gemini API when the user explicitly starts identification.
 - **Hybrid** tries Gemini first and falls back to local Ollama if the cloud request fails.
 
-To use Gemini, create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey), open LibraryAI's dashboard, choose **Gemini Cloud** or **Hybrid**, enter the key, save, and use **Test Gemini connection**. The default model is `gemini-helium`; the model ID can be changed in settings.
+To use Gemini, create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey), open LibraryAI's dashboard, choose **Gemini Cloud** or **Hybrid**, enter the key, save, and use **Test Gemini connection**. The default model is `gemini-4-hydrogen`; the model ID can be changed in settings.
 
 The API key is stored in the local LibraryAI data folder. On Windows it is protected using Windows DPAPI; on macOS/Linux the settings file is restricted to the current user where supported. The key is never returned to the browser after saving and must never be committed to source control.
 
