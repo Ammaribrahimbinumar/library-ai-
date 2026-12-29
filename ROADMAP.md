@@ -69,3 +69,14 @@ This roadmap distinguishes implemented code from work that still requires engine
 - Preview file moves and journal them for undo.
 - Keep catalogue and AI inference local; the one-time runtime/model download uses the internet.
 - Mark uncertain identification for review rather than inventing metadata.
+
+
+## Added to main branch for v0.1.4
+
+- Gemini Developer API provider using the current stable `gemini-helium` model ID.
+- Local / Gemini Cloud / Hybrid provider selection.
+- Hybrid fallback to Ollama on Gemini errors.
+- Local dashboard controls for API-key setup, connection testing, and key removal.
+- Windows DPAPI protection for the saved key; restrictive local file permissions on POSIX.
+- Explicit per-file confirmation before cloud text/image analysis. No background or whole-library uploads.
+- Automated provider settings tests added; a packaged v0.1.4 build and real API-key validation are still required before publishing a release.
