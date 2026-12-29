@@ -1159,7 +1159,7 @@ input:focus,select:focus,textarea:focus{outline:1px solid #5b9dd9;outline-offset
 <header><div class="brand"><div class="logo">L</div><div><h1>LibraryAI</h1><p>Your private, intelligent digital library</p></div></div><div class="status">● Running locally</div></header>
 <main><section class="welcome"><h2>Your library, in one place.</h2><p>Build one searchable catalogue across books, drives, media and projects.</p></section>
 <section class="panel" id="libraryAssistant" style="margin:16px 0;border:1px solid #b9cce5">
-<div class="row" style="justify-content:space-between;align-items:center"><h3><span class="heading-icon">✨</span> Set up your library with AI</h3><span class="muted" id="assistantStatus">Ready when local AI is ready</span></div>
+<div class="row" style="justify-content:space-between;align-items:center"><h3><span class="heading-icon">✨</span> Set up your library with AI</h3><span class="muted" id="assistantStatus">Ready using the selected AI provider</span></div>
 <p class="muted">Describe what you have in plain language. LibraryAI will discover likely folders and drives, ask questions if needed, then suggest collection names and select folders for you. No manual path entry or collection creation.</p>
 <textarea id="assistantPrompt" rows="3" placeholder="Example: I have my personal study books and notes, plus my uncle's external SSD with Urdu/Arabic books, Islamic lectures, Quran audio, movies and electronics projects. Keep our libraries separate."></textarea>
 <div class="row" style="justify-content:flex-end;margin-top:8px"><button id="assistantAsk">Ask LibraryAI</button></div>
@@ -1253,7 +1253,7 @@ async function askLibraryAssistant(){
  const input=document.getElementById("assistantPrompt"),promptText=input.value.trim();
  if(!promptText)return alert("Describe your libraries or answer LibraryAI’s question first.");
  const status=document.getElementById("assistantStatus"),conversation=document.getElementById("assistantConversation");
- status.textContent="Thinking locally…";
+ status.textContent="Thinking with "+(document.getElementById("aiProvider")?.selectedOptions[0]?.textContent||"selected AI provider")+"…";
  assistantHistory.push({role:"user",content:promptText});
  conversation.innerHTML+='<div class="item"><strong>You</strong><div>'+esc(promptText)+'</div></div>';
  input.value="";
@@ -1266,7 +1266,7 @@ async function askLibraryAssistant(){
    status.textContent="I need a little more information";
    document.getElementById("assistantPrompt").placeholder="Type your answer here…";
   }else if(assistantSelections.length){
-   status.textContent="Folder choices ready — review below";
+   status.textContent="Folder choices ready — "+(result.provider||"selected AI")+"; review below";
    renderAssistantPlan();
   }else status.textContent="No folders selected yet";
  }catch(e){
@@ -1360,8 +1360,16 @@ document.getElementById("showQuarantine").onclick=async()=>{
 };
 async function loadDuplicates(){
  const d=await api("/api/duplicates");
- document.getElementById("duplicateList").innerHTML=d.length?d.slice(0,100).map(x=>'<div class="item"><strong>'+fmt(x.copies)+' identical copies</strong><div class="muted">'+bytes(x.total_bytes)+' total · SHA-256 '+esc(x.sha256.slice(0,16))+'…</div><div class="note" style="margin:8px 0">Suggested to keep: <strong>'+esc(x.recommended_keep_path)+'</strong><div>'+esc(x.recommendation_reason)+'</div></div><div class="muted">Saved review: '+(x.review?esc(x.review.status)+(x.review.keep_file_id?' · keep file #'+x.review.keep_file_id:''):'not reviewed')+'</div><button class="secondary" data-hash="'+x.sha256+'" data-keep="'+x.recommended_keep_id+'" data-ids="'+x.files.map(f=>f.id).join(',')+'">Record keep decision</button>'+x.files.map(f=>'<div style="padding:7px 0;border-top:1px solid var(--line)"><strong>#'+f.id+' · '+esc(f.name)+'</strong> · '+bytes(f.size_bytes)+(f.id===x.recommended_keep_id?' <span class="status">KEEP SUGGESTION</span>':'')+'<div class="muted">'+esc(f.collection_name)+' · '+esc(f.root_label||f.root_path)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(f.path)+'</div></div>').join('')+'</div>').join(""):'<div class="empty">No duplicate groups found in the current catalogue.</div>';
+ document.getElementById("duplicateList").innerHTML=d.length?d.slice(0,100).map(x=>'<div class="item"><strong>'+fmt(x.copies)+' identical copies</strong><div class="muted">'+bytes(x.total_bytes)+' total · SHA-256 '+esc(x.sha256.slice(0,16))+'…</div><div class="note" style="margin:8px 0">Suggested to keep: <strong>'+esc(x.recommended_keep_path)+'</strong><div>'+esc(x.recommendation_reason)+'</div></div><div class="muted">Saved review: '+(x.review?esc(x.review.status)+(x.review.keep_file_id?' · keep file #'+x.review.keep_file_id:''):'not reviewed')+'</div><button class="secondary" data-hash="'+x.sha256+'" data-keep="'+x.recommended_keep_id+'" data-ids="'+x.files.map(f=>f.id).join(',')+'">Record keep decision</button> <button data-auto-hash="'+x.sha256+'" data-keep="'+x.recommended_keep_id+'" data-ids="'+x.files.filter(f=>f.id!==x.recommended_keep_id).map(f=>f.id).join(',')+'">Quarantine all extras (keep suggestion)</button>'+x.files.map(f=>'<label style="display:block;padding:7px 0;border-top:1px solid var(--line)"><input type="checkbox" class="dupPick" data-hash="'+x.sha256+'" value="'+f.id+'" '+(f.id===x.recommended_keep_id?'disabled':'')+'> <strong>#'+f.id+' · '+esc(f.name)+'</strong> · '+bytes(f.size_bytes)+(f.id===x.recommended_keep_id?' <span class="status">KEEP SUGGESTION</span>':'')+'<div class="muted">'+esc(f.collection_name)+' · '+esc(f.root_label||f.root_path)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(f.path)+'</div></label>').join('')+'<button class="secondary" data-manual-hash="'+x.sha256+'" data-keep="'+x.recommended_keep_id+'">Quarantine checked files in this group</button></div>').join(""):'<div class="empty">No duplicate groups found in the current catalogue.</div>';
  document.querySelectorAll("#duplicateList button[data-hash]").forEach(button=>{button.onclick=()=>reviewDuplicate(button.dataset.hash,Number(button.dataset.keep),button.dataset.ids.split(",").map(Number));});
+ document.querySelectorAll("#duplicateList button[data-auto-hash]").forEach(button=>{button.onclick=()=>quarantineIds(button.dataset.ids.split(",").filter(Boolean).map(Number),Number(button.dataset.keep));});
+ document.querySelectorAll("#duplicateList button[data-manual-hash]").forEach(button=>{button.onclick=()=>{const ids=[...document.querySelectorAll('.dupPick[data-hash="'+button.dataset.manualHash+'"]:checked')].map(x=>Number(x.value));quarantineIds(ids,Number(button.dataset.keep));};});
+}
+async function quarantineIds(ids,keep){
+ if(!ids.length)return alert("Select at least one duplicate copy to quarantine.");
+ if(ids.includes(keep))return alert("The suggested keep copy is protected.");
+ if(!confirm("Move "+ids.length+" exact duplicate file(s) into LibraryAI quarantine? They will not be permanently deleted and can be restored."))return;
+ try{const d=await api("/api/duplicates/quarantine",{method:"POST",body:JSON.stringify({file_ids:ids,keep_file_id:keep})});alert(d.message+"\nMoved: "+d.count+" · Skipped: "+d.skipped.length);await loadDuplicates();}catch(e){alert(e.message)}
 }
 async function reviewDuplicate(hash,suggested,ids){
  const keep=prompt("Enter the file ID to keep (listed below), or leave blank to record that you reviewed the group without choosing.",String(suggested));
