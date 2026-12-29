@@ -80,3 +80,8 @@ This roadmap distinguishes implemented code from work that still requires engine
 - Windows DPAPI protection for the saved key; restrictive local file permissions on POSIX.
 - Explicit per-file confirmation before cloud text/image analysis. No background or whole-library uploads.
 - Automated provider settings tests added; a packaged v0.1.4 build and real API-key validation are still required before publishing a release.
+
+
+## v0.1.4 release build
+
+Release candidate branch for the Gemini Cloud and Hybrid provider integration. Desktop installers are being built and validated by GitHub Actions before publication.
