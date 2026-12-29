@@ -67,3 +67,15 @@ The conversational folder discovery is intentionally bounded and does not recurs
 - Duplicate and similarity results are review-only; no duplicate files are automatically deleted.
 - LibraryAI does not execute installers/scripts or mount disk images.
 - Back up the catalogue before major organisation work. Off-device scheduled backups require the destination drive to be connected at the scheduled time.
+
+
+## Gemini Cloud AI (upcoming v0.1.4 source build)
+
+The published v0.1.3 installer does not yet include Gemini support. Once you install a v0.1.4-or-later build:
+
+1. Create an API key at [Google AI Studio](https://aistudio.google.com/apikey).
+2. Open **AI Provider Settings** in the LibraryAI dashboard.
+3. Choose **Gemini Cloud** or **Hybrid**, paste the key, and save.
+4. Select **Test Gemini connection** before analysing files.
+
+Cloud mode sends only the selected file's extracted text or image after an explicit confirmation. Hybrid tries Gemini first and uses local Ollama if Gemini is unavailable. Local mode remains the default. Your Gemini API key is stored locally (Windows DPAPI protection; user-only file permissions where supported on macOS/Linux). Gemini API use is billed/limited separately from a Google AI Pro subscription.
