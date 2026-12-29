@@ -24,6 +24,7 @@ from .media_intelligence import inspect_media, media_tool_status, MEDIA_EXTENSIO
 from .archive_intelligence import inspect_archive, ARCHIVE_EXTENSIONS
 from .platform_intelligence import inspect_platform_file, inspect_app_bundle, PLATFORM_EXTENSIONS
 from .organizer import destination_for, suggested_filename, classification_details
+from .power_organiser import router as power_router
 from .image_intelligence import inspect_image as inspect_image_file_data, hash_distance, thumbnail_bytes, SUPPORTED_IMAGE_EXTENSIONS
 from .advanced_intelligence import router as advanced_router, initialize_advanced_database, start_backup_scheduler, assert_registered_drive_identity
 import shutil
@@ -45,6 +46,7 @@ app = FastAPI(title="LibraryAI", version="0.1.4",
               description="Local-first digital library organiser", lifespan=lifespan)
 
 app.include_router(advanced_router)
+app.include_router(power_router)
 
 
 class CollectionInput(BaseModel):
@@ -561,8 +563,7 @@ def assistant_candidates():
 
 @app.post("/api/assistant/plan")
 def assistant_plan(payload: AssistantPlanInput):
-    status = ai_setup_status()
-    if not status.get("model_ready"):
+    if provider_settings().get("provider") == "local" and not ai_setup_status().get("model_ready"):
         raise HTTPException(status_code=503, detail="Local AI is still setting up. Wait until the AI panel says AI ready.")
     try:
         return make_library_plan(payload.prompt, payload.history)
@@ -1219,6 +1220,17 @@ input:focus,select:focus,textarea:focus{outline:1px solid #5b9dd9;outline-offset
 
 <section class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3><span class="heading-icon">⧉</span> Duplicate detection</h3><button class="secondary" id="refreshDuplicates">Refresh</button></div>
 <div id="duplicateList" class="empty">Scan a folder to identify exact duplicates. No files are ever deleted automatically.</div></section>
+<section class="panel" id="powerTools" style="margin-top:16px">
+<h3>Prompt-based organisation & PDF cleanup</h3>
+<p class="muted">Choose a registered folder. Ask AI to build your own categories and preview file moves. You approve every move. PDF filename cleanup is separate and also preview-first.</p>
+<label>REGISTERED FOLDER</label><select id="powerRoot"></select>
+<label>YOUR ORGANISATION INSTRUCTIONS</label>
+<textarea id="powerPrompt" rows="3" placeholder="Create folders for Islamic books, Urdu literature, English books, Quran recitations, Islamic lectures, software, electronics projects and circuit diagrams. Categorise the indexed files by their actual content."></textarea>
+<div class="row"><button id="promptPreview">Generate organisation preview</button><button class="secondary" id="renamePreview">Preview PDF filename cleanup</button></div>
+<div id="powerPreview" style="margin-top:12px"></div>
+<div id="renamePreviewBox" style="margin-top:12px"></div>
+<div style="margin-top:12px"><button class="secondary" id="showQuarantine">View quarantined duplicates / restore</button><div id="quarantineList"></div></div>
+</section>
 <section class="panel" style="margin-top:16px"><h3><span class="heading-icon">🗂️</span> Directory manager</h3><p class="muted">Create directories in registered folders. Delete only works on empty directories.</p><label>REGISTERED FOLDER</label><select id="directoryRoot"></select><label>RELATIVE DIRECTORY PATH</label><input id="directoryPath" placeholder="Books/Urdu/Fiqh"><div class="row"><button id="createDirectory">Create directory</button><button class="secondary" id="deleteDirectory">Delete empty directory</button></div></section>
 <section class="panel" style="margin-top:16px"><h3><span class="heading-icon">🏗️</span> Build a folder structure</h3><p class="muted">Preview a template or custom folder plan before creating it. Existing folders are preserved.</p><label>REGISTERED FOLDER</label><select id="structureRoot"></select><label>BASE DIRECTORY (OPTIONAL)</label><input id="structureBase" placeholder="MyLibrary"><label>TEMPLATE</label><select id="structureTemplate"><option value="complete">Complete library</option><option value="books">Books</option><option value="electronics">Electronics</option><option value="software">Software & OS</option><option value="media">Media</option><option value="study">Study resources</option><option value="custom">Custom</option></select><label>CUSTOM PATHS (ONE PER LINE)</label><textarea id="customPaths" rows="3" placeholder="Books/Urdu&#10;Books/English&#10;Notes"></textarea><div class="row"><button class="secondary" id="previewStructure">Preview</button><button id="applyStructure">Create folders</button></div><div id="structurePreview" class="muted"></div></section>
 <section class="panel" style="margin-top:16px"><h3><span class="heading-icon">✨</span> Automatic file organiser</h3><p class="muted">Use document metadata, OCR and saved local-AI suggestions to classify files. Preview first; file moves are reversible and suggested renames are not applied.</p><label>REGISTERED FOLDER</label><select id="organiseRoot"></select><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="renameSuggested"> Apply suggested filenames shown in preview</label><div class="row"><button class="secondary" id="previewOrganise">Preview organisation</button><button id="applyOrganise">Apply organisation</button><button class="secondary" id="showOrganiseHistory">Operation history</button></div><div id="organisePreview" class="muted" style="margin-top:12px">No plan generated yet.</div></section>
@@ -1315,6 +1327,37 @@ async function controlScan(id,action){try{await api("/api/scans/"+id+"/"+action,
 document.getElementById("collectionForm").onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector("button[type=submit]");button.disabled=true;try{const created=await api("/api/collections",{method:"POST",body:JSON.stringify({name:document.getElementById("collectionName").value,description:document.getElementById("collectionDesc").value})});e.target.reset();await load(created.id);document.getElementById("collectionSelect").value=String(created.id);document.getElementById("collectionSelect").focus()}catch(x){alert(x.message)}finally{button.disabled=false}};
 document.getElementById("refreshCollections").onclick=async()=>{try{await load();const select=document.getElementById("collectionSelect");if(select.options.length>1)select.focus();else alert("No collections found. Create a collection first.")}catch(e){alert("Could not refresh collections: "+e.message)}};
 document.getElementById("rootForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/roots",{method:"POST",body:JSON.stringify({collection_id:Number(document.getElementById("collectionSelect").value),path:document.getElementById("rootPath").value,label:document.getElementById("rootLabel").value})});document.getElementById("rootPath").value="";document.getElementById("rootLabel").value="";await load()}catch(x){alert(x.message)}};
+
+async function loadPowerRoots(){
+ const roots=await api("/api/roots");
+ const html=roots.map(r=>'<option value="'+r.id+'">'+esc(r.label||r.path)+' · '+esc(r.collection_name)+'</option>').join("");
+ document.getElementById("powerRoot").innerHTML=html||'<option value="">Register a folder first</option>';
+}
+let promptMoves=[],renameItems=[];
+document.getElementById("promptPreview").onclick=async()=>{
+ const root_id=Number(document.getElementById("powerRoot").value),prompt=document.getElementById("powerPrompt").value.trim();
+ if(!root_id||!prompt)return alert("Choose a registered folder and describe your categories.");
+ const box=document.getElementById("powerPreview");box.textContent="Generating preview with selected AI provider…";
+ try{
+  const d=await api("/api/prompt-organise/preview",{method:"POST",body:JSON.stringify({root_id,prompt})});
+  promptMoves=d.moves.filter(x=>x.status==="ready");
+  box.innerHTML='<div class="item"><strong>Preview · '+d.total+' files · '+d.ready+' ready</strong><div class="muted">Provider: '+esc(d.provider)+' · '+esc(d.model)+' · No files moved yet.</div>'+d.moves.map((x,i)=>'<label style="display:block;padding:7px 0;border-top:1px solid var(--line)"><input type="checkbox" class="promptMove" data-i="'+i+'" '+(x.status==="ready"?'checked disabled':'disabled')+'> <strong>'+esc(x.source.split(/[\\\\/]/).pop())+'</strong><div class="muted">'+esc(x.folder)+' · '+Math.round(x.confidence*100)+'% · '+esc(x.reason)+'</div><div class="muted">'+esc(x.status)+'</div></label>').join("")+'<button id="applyPromptMoves" '+(!promptMoves.length?'disabled':'')+'>Apply '+promptMoves.length+' approved moves</button></div>';
+  document.getElementById("applyPromptMoves").onclick=async()=>{if(!confirm("Move "+promptMoves.length+" files into the proposed folders? Existing files will never be overwritten."))return;const a=await api("/api/prompt-organise/apply",{method:"POST",body:JSON.stringify({root_id,moves:promptMoves})});alert("Moved "+a.moved_count+" files. Skipped: "+a.skipped.length);box.textContent="Organisation finished. Refresh the catalogue to update results.";await load()};
+ }catch(e){box.textContent="Preview failed: "+e.message}
+};
+document.getElementById("renamePreview").onclick=async()=>{
+ const root_id=Number(document.getElementById("powerRoot").value);if(!root_id)return alert("Choose a registered folder.");
+ const box=document.getElementById("renamePreviewBox");box.textContent="Preparing PDF filename preview…";
+ try{
+  const d=await api("/api/bulk-rename/preview",{method:"POST",body:JSON.stringify({root_id})});renameItems=d.items.filter(x=>x.status==="ready");
+  box.innerHTML='<div class="item"><strong>PDF rename preview · '+d.total+' PDFs · '+d.ready+' ready</strong>'+d.items.map(x=>'<label style="display:block;padding:7px 0;border-top:1px solid var(--line)"><input type="checkbox" class="renamePick" value="'+x.file_id+'" '+(x.status==="ready"?'checked':'disabled')+'> <div class="muted">Before: '+esc(x.current_name)+'</div><strong>After: '+esc(x.proposed_name)+'</strong><div class="muted">'+(x.metadata_used?'Used PDF title/author metadata':'Basic filename cleanup')+' · '+esc(x.status)+'</div></label>').join("")+'<button id="applyRenames" '+(!renameItems.length?'disabled':'')+'>Apply selected PDF renames</button></div>';
+  document.getElementById("applyRenames").onclick=async()=>{const ids=[...document.querySelectorAll(".renamePick:checked")].map(x=>Number(x.value));const items=renameItems.filter(x=>ids.includes(x.file_id));if(!items.length)return;if(!confirm("Rename "+items.length+" PDF files?"))return;const a=await api("/api/bulk-rename/apply",{method:"POST",body:JSON.stringify({root_id,items})});alert("Renamed "+a.renamed_count+" PDFs. Skipped: "+a.skipped.length);box.textContent="Rename operation complete.";await load()};
+ }catch(e){box.textContent="Rename preview failed: "+e.message}
+};
+document.getElementById("showQuarantine").onclick=async()=>{
+ const box=document.getElementById("quarantineList");
+ try{const items=await api("/api/duplicates/quarantine");box.innerHTML=items.length?items.map(x=>'<div class="item">'+esc(x.original_path)+' <button class="secondary" data-token="'+x.quarantine_path.split(/[\\\\/]/).pop()+'">Restore</button></div>').join(""):'<p class="muted">No quarantined files.</p>';box.querySelectorAll("button[data-token]").forEach(b=>b.onclick=async()=>{try{await api("/api/duplicates/quarantine/"+b.dataset.token+"/restore",{method:"POST"});alert("File restored.");document.getElementById("showQuarantine").click();await loadDuplicates()}catch(e){alert(e.message)}})}catch(e){box.textContent=e.message}
+};
 async function loadDuplicates(){
  const d=await api("/api/duplicates");
  document.getElementById("duplicateList").innerHTML=d.length?d.slice(0,100).map(x=>'<div class="item"><strong>'+fmt(x.copies)+' identical copies</strong><div class="muted">'+bytes(x.total_bytes)+' total · SHA-256 '+esc(x.sha256.slice(0,16))+'…</div><div class="note" style="margin:8px 0">Suggested to keep: <strong>'+esc(x.recommended_keep_path)+'</strong><div>'+esc(x.recommendation_reason)+'</div></div><div class="muted">Saved review: '+(x.review?esc(x.review.status)+(x.review.keep_file_id?' · keep file #'+x.review.keep_file_id:''):'not reviewed')+'</div><button class="secondary" data-hash="'+x.sha256+'" data-keep="'+x.recommended_keep_id+'" data-ids="'+x.files.map(f=>f.id).join(',')+'">Record keep decision</button>'+x.files.map(f=>'<div style="padding:7px 0;border-top:1px solid var(--line)"><strong>#'+f.id+' · '+esc(f.name)+'</strong> · '+bytes(f.size_bytes)+(f.id===x.recommended_keep_id?' <span class="status">KEEP SUGGESTION</span>':'')+'<div class="muted">'+esc(f.collection_name)+' · '+esc(f.root_label||f.root_path)+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(f.path)+'</div></div>').join('')+'</div>').join(""):'<div class="empty">No duplicate groups found in the current catalogue.</div>';
@@ -1653,7 +1696,7 @@ document.getElementById("restoreExternalBackup").onclick=async()=>{try{
 }catch(e){alert(e.message)}};
 document.getElementById("catalogExport").onclick=()=>window.open("/api/backup/catalog.json","_blank");
 document.getElementById("auditLog").onclick=()=>advancedRequest("/api/audit-log");
-load().catch(e=>console.error(e));loadDuplicates().catch(e=>console.error(e));searchFiles();loadDriveStatus();
+load().catch(e=>console.error(e));loadDuplicates().catch(e=>console.error(e));loadPowerRoots().catch(e=>console.error(e));searchFiles();loadDriveStatus();
 </script></body></html>"""
 
 
