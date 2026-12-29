@@ -535,7 +535,7 @@ def get_ai_provider(request: Request):
 
 
 @app.post("/api/ai/provider")
-def update_ai_provider(payload: AIProviderSettingsInput, request: __import__("fastapi").Request):
+def update_ai_provider(payload: AIProviderSettingsInput, request: Request):
     _require_local_client(request)
     try:
         return save_provider_settings(payload.provider, payload.model, payload.api_key, payload.remove_api_key)
@@ -544,7 +544,7 @@ def update_ai_provider(payload: AIProviderSettingsInput, request: __import__("fa
 
 
 @app.post("/api/ai/provider/test")
-def test_ai_provider(request: __import__("fastapi").Request):
+def test_ai_provider(request: Request):
     _require_local_client(request)
     try:
         return test_gemini_connection()
