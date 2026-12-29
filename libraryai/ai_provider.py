@@ -309,3 +309,38 @@ def test_gemini_connection() -> dict:
     if "OK" not in raw.upper():
         raise RuntimeError("Gemini responded, but the connection test did not return the expected confirmation.")
     return {"ok": True, "model": model, "message": "Gemini API connection successful."}
+
+def generate_text(prompt: str) -> tuple[str, str, str]:
+    """Generate a plain-text response using the configured Local/Gemini/Hybrid provider."""
+    from .ollama import default_model, ollama_url
+    from urllib.request import Request, urlopen
+
+    settings = provider_settings()
+    mode = settings["provider"]
+
+    def local() -> tuple[str, str, str]:
+        model = default_model()
+        payload = {"model": model, "prompt": prompt, "stream": False,
+                   "options": {"temperature": 0.1, "num_ctx": 8192}}
+        request = Request(ollama_url() + "/api/generate", data=json.dumps(payload).encode("utf-8"),
+                          headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urlopen(request, timeout=300) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            answer = str(result.get("response") or "").strip()
+            if not answer:
+                raise RuntimeError("Local AI returned an empty response.")
+            return answer, "local", model
+        except (URLError, TimeoutError, OSError, ValueError) as exc:
+            raise RuntimeError(f"Local AI request failed: {str(exc)[:220]}") from exc
+
+    try:
+        if mode == "local":
+            return local()
+        raw, model = _gemini_generate(prompt, json_output=False)
+        return raw, "gemini", model
+    except (RuntimeError, ValueError) as exc:
+        if mode == "gemini":
+            raise
+        raw, provider, model = local()
+        return raw, "local_fallback", model
