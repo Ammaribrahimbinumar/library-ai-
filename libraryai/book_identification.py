@@ -7,7 +7,7 @@ import pytesseract
 from PIL import Image
 
 from .ocr import _configure_tesseract, ocr_status
-from .ai_provider import identify_document
+from .ai_provider import identify_document, provider_settings
 
 
 def identify_book_pdf(path: Path, model: str | None = None, max_pages: int = 12) -> dict:
@@ -42,6 +42,7 @@ def identify_book_pdf(path: Path, model: str | None = None, max_pages: int = 12)
         ocr_lang = "+".join(lang for lang in ("eng", "urd", "ara") if lang in available_langs)
         collected: list[str] = []
         last_result = None
+        cloud_mode = provider_settings()["provider"] in {"gemini", "hybrid"}
         pages_examined = 0
         page_limit = min(len(document), max(1, max_pages))
 
@@ -62,6 +63,8 @@ def identify_book_pdf(path: Path, model: str | None = None, max_pages: int = 12)
 
             if batch_text:
                 collected.extend(batch_text)
+                if cloud_mode:
+                    continue
                 last_result = identify_document("\n\n".join(collected), model=model)
                 suggestion = last_result["suggestion"]
                 title = bool(suggestion.get("title", "").strip())
@@ -71,6 +74,18 @@ def identify_book_pdf(path: Path, model: str | None = None, max_pages: int = 12)
                         **last_result, "pages_examined": pages_examined,
                         "method": "embedded_text_or_ocr", "stopped_early": pages_examined < len(document)
                     }
+
+        if cloud_mode and collected:
+            last_result = identify_document("\n\n".join(collected), model=model)
+            return {
+                **last_result, "pages_examined": pages_examined,
+                "method": "embedded_text_or_ocr", "stopped_early": pages_examined < len(document),
+                "needs_review": not (
+                    bool(last_result["suggestion"].get("title", "").strip())
+                    and bool(last_result["suggestion"].get("author", "").strip())
+                    and last_result["suggestion"].get("confidence", 0) >= 0.82
+                )
+            }
 
         if last_result:
             return {
