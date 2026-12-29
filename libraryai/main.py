@@ -42,7 +42,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="LibraryAI", version="0.1.4",
+app = FastAPI(title="LibraryAI", version="0.1.5",
               description="Local-first digital library organiser", lifespan=lifespan)
 
 app.include_router(advanced_router)
