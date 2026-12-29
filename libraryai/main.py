@@ -517,7 +517,7 @@ def begin_ai_setup():
 
 class AIProviderSettingsInput(BaseModel):
     provider: str = Field(default="local", max_length=20)
-    model: str = Field(default="gemini-helium", max_length=100)
+    model: str = Field(default="gemini-4-hydrogen", max_length=100)
     api_key: str | None = Field(default=None, max_length=500)
     remove_api_key: bool = False
 
@@ -1192,7 +1192,7 @@ input:focus,select:focus,textarea:focus{outline:1px solid #5b9dd9;outline-offset
 <label for="aiProvider">AI PROVIDER</label>
 <select id="aiProvider"><option value="local">Local AI — Ollama (private, offline)</option><option value="gemini">Gemini Cloud — Google API</option><option value="hybrid">Hybrid — Gemini with local fallback</option></select>
 <label for="geminiModel">GEMINI MODEL ID</label>
-<input id="geminiModel" value="gemini-helium" maxlength="100">
+<input id="geminiModel" value="gemini-4-hydrogen" maxlength="100">
 <label for="geminiApiKey">GEMINI API KEY</label>
 <input id="geminiApiKey" type="password" autocomplete="new-password" placeholder="Paste your API key here (never shown again)">
 <div class="muted" id="providerKeyHint">The key is stored in your local LibraryAI data folder and is never sent to the browser after saving.</div>
@@ -1540,14 +1540,14 @@ async function refreshAIProvider(){
  try{
   const s=await api("/api/ai/provider");
   document.getElementById("aiProvider").value=s.provider;
-  document.getElementById("geminiModel").value=s.model||"gemini-helium";
+  document.getElementById("geminiModel").value=s.model||"gemini-4-hydrogen";
   document.getElementById("providerKeyStatus").textContent=s.has_api_key?"Gemini key saved":"Gemini key not set";
   document.getElementById("providerKeyHint").textContent=s.has_api_key?"API key saved securely on this computer. Enter a new key only to replace it.":"No API key saved yet.";
  }catch(e){document.getElementById("providerKeyStatus").textContent=e.message}
 }
 document.getElementById("saveAIProvider").onclick=async()=>{
  const provider=document.getElementById("aiProvider").value;
- const model=document.getElementById("geminiModel").value.trim()||"gemini-helium";
+ const model=document.getElementById("geminiModel").value.trim()||"gemini-4-hydrogen";
  const key=document.getElementById("geminiApiKey").value;
  const message=document.getElementById("providerMessage");
  try{
@@ -1562,7 +1562,7 @@ document.getElementById("testGemini").onclick=async()=>{
  try{
   const key=document.getElementById("geminiApiKey").value;
   if(key){
-   await api("/api/ai/provider",{method:"POST",body:JSON.stringify({provider:document.getElementById("aiProvider").value,model:document.getElementById("geminiModel").value.trim()||"gemini-helium",api_key:key})});
+   await api("/api/ai/provider",{method:"POST",body:JSON.stringify({provider:document.getElementById("aiProvider").value,model:document.getElementById("geminiModel").value.trim()||"gemini-4-hydrogen",api_key:key})});
    document.getElementById("geminiApiKey").value="";
   }
   message.textContent="Testing Gemini connection…";
