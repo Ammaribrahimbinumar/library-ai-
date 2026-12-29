@@ -176,10 +176,10 @@ def prompt_organise_apply(payload: ApplyMoves):
 
 def clean_filename(name: str) -> str:
     stem=unquote(Path(name).stem).replace("+"," ").replace("_"," ")
-    stem=re.sub(r"[\[\]{}()]+," ",stem)
-    stem=re.sub(r"\s+"," ",stem).strip(" .-_")
+    stem=re.sub(r"[{}\[\]()]+", " ", stem)
+    stem=re.sub(r"[{}\[\]()]+", " ", stem)
     stem=INVALID.sub(" ",stem)
-    stem=re.sub(r"\\s+"," ",stem).strip(" .")
+    stem=re.sub(r"[{}\[\]()]+", " ", stem)
     if not stem: stem="Untitled"
     if stem.split(".")[0].upper() in RESERVED: stem="_"+stem
     return stem[:180]+Path(name).suffix.lower()
@@ -195,8 +195,8 @@ def bulk_rename_preview(payload: RenameRequest):
         source=Path(f["path"]).resolve()
         if not source.is_file() or not source.is_relative_to(root): continue
         title=(f.get("title") or "").strip(); author=(f.get("author") or "").strip()
-        proposed=(re.sub(r"\\s+"," ",f"{title} by {author}").strip() if title else clean_filename(f["name"]))
-        if title and not author: proposed=re.sub(r"\\s+"," ",title).strip()
+        proposed=(re.sub(r"\s+"," ",f"{title} by {author}").strip() if title else clean_filename(f["name"]))
+        if title and not author: proposed=re.sub(r"\s+"," ",title).strip()
         proposed=INVALID.sub(" ",proposed).strip(" .")[:180]+".pdf"
         target=source.with_name(proposed)
         items.append({"file_id":f["id"],"source":str(source),"current_name":source.name,
