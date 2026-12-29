@@ -1409,7 +1409,7 @@ async function identifyBook(id){
  try{
   const d=await api("/api/files/"+id+"/identify-book?model="+encodeURIComponent(model),{method:"POST"});
   const s=d.suggestion||{};
-  alert("Book identification complete via "+(d.provider||"AI")+"\nTitle: "+(s.title||"Unknown")+"\nAuthor: "+(s.author||"Unknown")+"\nPublisher: "+(s.publisher||"Unknown")+"\nEdition: "+(s.edition||"Unknown")+"\nConfidence: "+Math.round((s.confidence||0)*100)+"%\nPages examined: "+d.pages_examined+"\nMethod: "+d.method+(d.fallback_reason?"\nGemini unavailable; local fallback used: "+d.fallback_reason:"")+(d.needs_review?"\nNeeds manual review.":""));
+  alert("Book identification complete via "+(d.provider||"AI")+"\\nTitle: "+(s.title||"Unknown")+"\\nAuthor: "+(s.author||"Unknown")+"\\nPublisher: "+(s.publisher||"Unknown")+"\\nEdition: "+(s.edition||"Unknown")+"\\nConfidence: "+Math.round((s.confidence||0)*100)+"%\\nPages examined: "+d.pages_examined+"\\nMethod: "+d.method+(d.fallback_reason?"\\nGemini unavailable; local fallback used: "+d.fallback_reason:"")+(d.needs_review?"\\nNeeds manual review.":""));
  }catch(e){alert(e.message)}
 }
 
