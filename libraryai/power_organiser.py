@@ -81,7 +81,7 @@ def _files(root_id: int, file_ids: list[int]) -> list[dict]:
         if file_ids:
             sql += " AND f.id IN (" + ",".join("?" for _ in file_ids) + ")"
             args.extend(file_ids)
-        sql += " ORDER BY f.path LIMIT 500"
+        sql += " ORDER BY f.path LIMIT 5000"
         rows = db.execute(sql, args).fetchall()
     return [dict(x) for x in rows]
 
@@ -89,7 +89,7 @@ def _files(root_id: int, file_ids: list[int]) -> list[dict]:
 @router.post("/api/prompt-organise/preview")
 def prompt_organise_preview(payload: PromptPlan):
     root = _root(payload.root_id)
-    files = _files(payload.root_id, payload.file_ids)
+    files = _files(payload.root_id, payload.file_ids)[:500]
     if not files:
         raise HTTPException(404, "No indexed files found in this registered folder")
     # Keep prompts bounded; the preview is explicitly limited to 500 indexed files.
@@ -235,7 +235,12 @@ def quarantine_duplicates(payload: DuplicateDelete):
         raise HTTPException(400,"The keep copy cannot also be deleted")
     moved=[]; skipped=[]
     with connect() as db:
+        keep_row=db.execute("SELECT sha256 FROM files WHERE id=?",(payload.keep_file_id,)).fetchone()
+        if not keep_row or not keep_row["sha256"]:
+            raise HTTPException(400,"The selected keep file has no exact-duplicate hash.")
         rows=db.execute("SELECT f.id,f.path,f.sha256,r.path AS root_path FROM files f JOIN roots r ON r.id=f.root_id WHERE f.id IN ("+",".join("?" for _ in payload.file_ids)+")",payload.file_ids).fetchall()
+        if any(row["sha256"] != keep_row["sha256"] for row in rows):
+            raise HTTPException(400,"Only files with the same SHA-256 hash can be quarantined together.")
         for row in rows:
             if row["id"]==payload.keep_file_id: continue
             src=Path(row["path"]).resolve(); root=Path(row["root_path"]).resolve()
