@@ -13,7 +13,7 @@ from .config import data_directory
 from .ollama import identify_document as identify_document_local
 from .ollama import identify_image as identify_image_local
 
-DEFAULT_GEMINI_MODEL = "gemini-helium"
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
