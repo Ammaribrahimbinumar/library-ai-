@@ -2,6 +2,8 @@
 
 ## Download latest published release (v0.1.3)
 
+> **Development update:** Gemini Cloud and Hybrid provider support is now in the main branch for the upcoming v0.1.4 build. It is not included in the currently published v0.1.3 installers yet.
+
 The latest release is available. Choose your platform below.
 
 | Platform | Installer | Portable package |
@@ -238,3 +240,18 @@ Double-click `start_libraryai.bat` to create/use the local virtual environment, 
 ## Built-in local AI
 
 LibraryAI automatically sets up a local Ollama runtime and downloads Qwen2.5-VL 3B on first launch. After the one-time download, AI runs locally and works offline. See [First-run setup](docs/SETUP.md).
+
+
+## Gemini Cloud and Hybrid AI (upcoming v0.1.4)
+
+The development version adds three selectable AI modes in **AI Provider Settings**:
+
+- **Local AI** keeps analysis on this computer using Ollama.
+- **Gemini Cloud** sends only the selected document's extracted text or selected image to Google's Gemini API when the user explicitly starts identification.
+- **Hybrid** tries Gemini first and falls back to local Ollama if the cloud request fails.
+
+To use Gemini, create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey), open LibraryAI's dashboard, choose **Gemini Cloud** or **Hybrid**, enter the key, save, and use **Test Gemini connection**. The default model is `gemini-helium`; the model ID can be changed in settings.
+
+The API key is stored in the local LibraryAI data folder. On Windows it is protected using Windows DPAPI; on macOS/Linux the settings file is restricted to the current user where supported. The key is never returned to the browser after saving and must never be committed to source control.
+
+Cloud mode is opt-in. LibraryAI does not upload whole folders, entire libraries, or background scans to Gemini. Before an individual text/image identification, the dashboard asks for confirmation that the selected content will be sent to Google. Gemini API usage and billing are separate from Google AI Pro subscription benefits; check the current [Gemini API documentation](https://ai.google.dev/gemini-api/docs) and AI Studio usage limits.
