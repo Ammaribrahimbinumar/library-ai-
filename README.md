@@ -1,8 +1,8 @@
 # LibraryAI
 
-## Download latest published release (v0.1.3)
+## Download latest release (v0.1.5)
 
-> **Development update:** Gemini Cloud and Hybrid provider support is now in the main branch for the upcoming v0.1.4 build. It is not included in the currently published v0.1.3 installers yet.
+> **v0.1.5:** adds prompt-defined organisation, Local/Gemini/Hybrid selection in the library setup assistant, bulk PDF filename cleanup, and safe duplicate quarantine with restore. Platform installers are published after GitHub Actions finishes building and uploading them.
 
 The latest release is available. Choose your platform below.
 
@@ -24,12 +24,13 @@ A free, local-first digital library and multi-drive asset organiser for Windows,
 
 - Catalogue books, PDFs, Urdu/Arabic documents, media, electronics projects, software, games, archives and OS images across multiple drives.
 - Search indexed filenames, paths, extracted PDF text and saved OCR text.
-- Detect exact duplicates using SHA-256 without deleting anything.
-- Review duplicate groups with every copy's full location, a suggested copy to keep and saved review decisions; recommendations are heuristic and never delete files.
+- Detect exact duplicates using SHA-256, review every copy's full location and suggested keep copy, and quarantine selected or automatically selected extra copies. Quarantined files can be restored; similar-but-not-identical files are never included in automatic cleanup.
 - Create directories safely inside registered roots, and delete empty directories only.
 - Preview and build complete or custom folder structures for books, study resources, electronics, software, media and operating-system images.
 - Preview and apply a conservative category-based file organisation plan, with a local operation journal and per-file undo.
-- Keep separate collections for personal and family libraries; a conversational local-AI setup assistant discovers candidate folders/drives, asks clarifying questions, proposes collection names and registers the selected folders in one step.
+- Keep separate collections for personal and family libraries; the conversational setup assistant discovers candidate folders/drives, asks clarifying questions, proposes collection names and registers selected folders. It uses the selected Local AI, Gemini or Hybrid provider.
+- Describe a custom folder taxonomy in plain language and preview AI-proposed file placements for up to 500 indexed files per batch; selectively approve moves, with path validation and no overwrite.
+- Batch-clean PDF filenames by replacing plus signs, underscores, URL-encoded spaces and unwanted punctuation. Use existing PDF title/author metadata when available, preview every proposed name and approve selected changes.
 - Read scanned PDFs and extract diagram labels from images with local Tesseract OCR (English, Urdu and Arabic), preserving word boxes and line layout for searching.
 - Inspect audio/video duration, codecs, resolution, audio streams and embedded tags using optional FFprobe.
 - List ZIP, TAR, RAR and 7z archive contents without extracting files.
