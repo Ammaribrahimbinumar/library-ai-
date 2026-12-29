@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
@@ -41,7 +41,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="LibraryAI", version="0.1.3",
+app = FastAPI(title="LibraryAI", version="0.1.4",
               description="Local-first digital library organiser", lifespan=lifespan)
 
 app.include_router(advanced_router)
@@ -529,7 +529,7 @@ def _require_local_client(request):
 
 
 @app.get("/api/ai/provider")
-def get_ai_provider(request: __import__("fastapi").Request):
+def get_ai_provider(request: Request):
     _require_local_client(request)
     return provider_settings()
 
