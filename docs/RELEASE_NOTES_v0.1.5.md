@@ -1,5 +1,7 @@
 # LibraryAI v0.1.5
 
+Build channel: cross-platform native release.
+
 ## New features
 
 - **Prompt-based organisation:** describe your desired categories and generate a preview from indexed files. Review and selectively approve moves. The operation is restricted to the selected registered folder, rejects unsafe paths and never overwrites an existing destination. Preview batches include up to 500 files.
