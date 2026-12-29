@@ -121,10 +121,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  create_release:
+    name: Create GitHub release
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/v') || github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release if it does not exist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || (github.ref_name == 'v0.1.3-release' && 'v0.1.3' || github.ref_name) }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo Ammaribrahimbinumar/library-ai- >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "LibraryAI $RELEASE_TAG" --notes "LibraryAI release $RELEASE_TAG. Includes local Ollama AI plus optional Gemini Cloud and Hybrid provider modes. See the README for setup and privacy details." --repo Ammaribrahimbinumar/library-ai-
+          fi
+
   publish:
     name: Publish ${{ matrix.platform }} release assets
     if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/v') || github.event_name == 'workflow_dispatch'
-    needs: build
+    needs: [build, create_release]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
