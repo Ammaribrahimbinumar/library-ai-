@@ -177,13 +177,12 @@ def prompt_organise_apply(payload: ApplyMoves):
 def clean_filename(name: str) -> str:
     stem=unquote(Path(name).stem).replace("+"," ").replace("_"," ")
     stem=re.sub(r"[{}\[\]()]+", " ", stem)
-    stem=re.sub(r"[{}\[\]()]+", " ", stem)
+    stem=re.sub(r"\s+", " ", stem).strip(" .-_")
     stem=INVALID.sub(" ",stem)
-    stem=re.sub(r"[{}\[\]()]+", " ", stem)
+    stem=re.sub(r"\s+", " ", stem).strip(" .")
     if not stem: stem="Untitled"
     if stem.split(".")[0].upper() in RESERVED: stem="_"+stem
     return stem[:180]+Path(name).suffix.lower()
-
 
 @router.post("/api/bulk-rename/preview")
 def bulk_rename_preview(payload: RenameRequest):
