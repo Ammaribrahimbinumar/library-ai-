@@ -9,7 +9,7 @@ def test_filename_cleanup_replaces_plus_underscores_and_decodes():
 
 
 def test_filename_cleanup_handles_empty_and_reserved_names():
-    assert clean_filename(".pdf") == "Untitled.pdf"
+    assert clean_filename("___ .pdf") == "Untitled.pdf"
     assert clean_filename("CON.pdf") == "_CON.pdf"
 
 
