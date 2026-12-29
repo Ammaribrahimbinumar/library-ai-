@@ -43,7 +43,7 @@ class RenameApply(BaseModel):
 
 class DuplicateDelete(BaseModel):
     file_ids: list[int] = Field(min_length=1, max_length=5000)
-    keep_file_id: int | None = None
+    keep_file_id: int
 
 
 def _root(root_id: int) -> Path:
@@ -98,19 +98,33 @@ def prompt_organise_preview(payload: PromptPlan):
                   "subject":f.get("subject") or "","keywords":f.get("keywords") or "",
                   "language":f.get("language_hint") or "","text":f.get("text_preview") or f.get("ocr_preview") or ""}
                  for f in files]
-    prompt = """You are a careful digital archivist. Create a folder taxonomy from the user's instructions and classify every supplied file.
+    base_prompt = """You are a careful digital archivist. Create a folder taxonomy from the user's instructions and classify every supplied file.
 Return ONLY JSON: {"categories":["relative/folder"],"moves":[{"file_id":integer,"folder":"relative/folder","confidence":0.0,"reason":"short"}]}.
 Every file must appear exactly once. Use only category paths that you define. Keep uncertain files in a clearly named Review/Unsorted folder. Never invent metadata. Paths must be relative and must not contain '..'. Do not rename files.
-USER INSTRUCTIONS:\n""" + payload.prompt + "\nINDEXED FILES:\n" + json.dumps(catalogue, ensure_ascii=False)
+USER INSTRUCTIONS:
+""" + payload.prompt + "
+INDEXED FILES:
+"
+    categories, moves, providers, models = [], [], [], []
     try:
-        raw, provider, model = generate_text(prompt)
-        parsed = json.loads(raw[raw.find("{"):raw.rfind("}")+1])
+        # Small batches keep JSON responses within provider output-token limits.
+        for offset in range(0, len(catalogue), 35):
+            chunk = catalogue[offset:offset + 35]
+            raw, provider, model = generate_text(base_prompt + json.dumps(chunk, ensure_ascii=False))
+            parsed = json.loads(raw[raw.find("{"):raw.rfind("}") + 1])
+            if not isinstance(parsed, dict):
+                raise RuntimeError("AI returned a non-object organisation plan.")
+            if isinstance(parsed.get("categories"), list):
+                categories.extend(str(x)[:180] for x in parsed["categories"][:80])
+            if isinstance(parsed.get("moves"), list):
+                moves.extend(parsed["moves"][:35])
+            providers.append(provider)
+            models.append(model)
     except (ValueError, RuntimeError, json.JSONDecodeError) as exc:
         raise HTTPException(502, f"AI could not produce a valid organisation preview: {str(exc)[:250]}")
-    categories = parsed.get("categories", [])
-    moves = parsed.get("moves", [])
-    if not isinstance(categories,list) or not isinstance(moves,list):
-        raise HTTPException(502, "AI returned an invalid folder plan")
+    categories = list(dict.fromkeys(categories))
+    provider = ", ".join(dict.fromkeys(providers))
+    model = ", ".join(dict.fromkeys(models))
     allowed = {f["id"]:f for f in files}
     clean, seen = [], set()
     for item in moves:
