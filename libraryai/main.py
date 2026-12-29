@@ -15,7 +15,8 @@ from .scanner import scan_root
 from .document_intelligence import analyze_pdf
 from .ocr import ocr_pdf, ocr_status
 from .image_ocr import ocr_image
-from .ollama import ollama_status, identify_document, identify_image
+from .ollama import ollama_status
+from .ai_provider import identify_document, identify_image, provider_settings, save_provider_settings, test_gemini_connection
 from .ai_manager import setup_status as ai_setup_status, start_setup as start_ai_setup, auto_start_setup
 from .library_assistant import make_plan as make_library_plan, validate_selection as validate_library_selection
 from .book_identification import identify_book_pdf
@@ -512,6 +513,45 @@ def get_ai_setup_status():
 @app.post("/api/ai/setup/start")
 def begin_ai_setup():
     return start_ai_setup()
+
+
+class AIProviderSettingsInput(BaseModel):
+    provider: str = Field(default="local", max_length=20)
+    model: str = Field(default="gemini-helium", max_length=100)
+    api_key: str | None = Field(default=None, max_length=500)
+    remove_api_key: bool = False
+
+
+def _require_local_client(request):
+    host_value = (request.client.host if request.client else "")
+    if host_value not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+        raise HTTPException(status_code=403, detail="AI provider settings are available only from this computer.")
+
+
+@app.get("/api/ai/provider")
+def get_ai_provider(request: __import__("fastapi").Request):
+    _require_local_client(request)
+    return provider_settings()
+
+
+@app.post("/api/ai/provider")
+def update_ai_provider(payload: AIProviderSettingsInput, request: __import__("fastapi").Request):
+    _require_local_client(request)
+    try:
+        return save_provider_settings(payload.provider, payload.model, payload.api_key, payload.remove_api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.post("/api/ai/provider/test")
+def test_ai_provider(request: __import__("fastapi").Request):
+    _require_local_client(request)
+    try:
+        return test_gemini_connection()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
 @app.get("/api/assistant/candidates")
 def assistant_candidates():
@@ -1146,6 +1186,24 @@ input:focus,select:focus,textarea:focus{outline:1px solid #5b9dd9;outline-offset
 <div class="row" style="justify-content:space-between;align-items:center"><span id="aiSetupProgress" class="muted">One-time download: AI engine + 3.2 GB model. Keep about 6 GB free.</span><button id="aiSetupRetry" class="secondary">Set up / Retry AI</button></div>
 <p class="muted" style="font-size:12px;margin-top:8px">The one-time setup needs several GB of free disk space (the runtime plus the 3.2 GB model). LibraryAI verifies the runtime download before installing it.</p>
 </section>
+<section class="panel" id="aiProviderPanel" style="margin-top:16px">
+<div class="row" style="justify-content:space-between;align-items:center"><h3><span class="heading-icon">☁️</span> AI Provider Settings</h3><span class="muted" id="providerKeyStatus">Checking…</span></div>
+<p class="muted">Choose where AI analysis runs. Gemini Cloud sends only the file text or image you explicitly ask it to analyse. Hybrid tries Gemini first and falls back to your local Ollama model if the cloud request fails.</p>
+<label for="aiProvider">AI PROVIDER</label>
+<select id="aiProvider"><option value="local">Local AI — Ollama (private, offline)</option><option value="gemini">Gemini Cloud — Google API</option><option value="hybrid">Hybrid — Gemini with local fallback</option></select>
+<label for="geminiModel">GEMINI MODEL ID</label>
+<input id="geminiModel" value="gemini-helium" maxlength="100">
+<label for="geminiApiKey">GEMINI API KEY</label>
+<input id="geminiApiKey" type="password" autocomplete="new-password" placeholder="Paste your API key here (never shown again)">
+<div class="muted" id="providerKeyHint">The key is stored in your local LibraryAI data folder and is never sent to the browser after saving.</div>
+<div class="row" style="margin-top:8px">
+<button id="saveAIProvider">Save AI settings</button>
+<button class="secondary" id="testGemini">Test Gemini connection</button>
+<button class="secondary" id="removeGeminiKey">Remove saved key</button>
+</div>
+<div class="muted" id="providerMessage" style="margin-top:8px" aria-live="polite"></div>
+<p class="muted" style="margin-top:8px">Privacy: Local AI keeps analysis on this computer. Gemini and Hybrid may send the selected document text or image to Google. LibraryAI never uploads your whole library or scans files to Gemini automatically.</p>
+</section>
 <section class="panel" style="margin-top:16px">
 <div class="row" style="justify-content:space-between"><h3><span class="heading-icon">📁</span> File Explorer</h3><span class="muted" id="fileCount">Search your indexed catalogue</span></div>
 <div class="row"><input id="fileQuery" placeholder="Search names, paths or extracted document text…" style="flex:2;min-width:220px">
@@ -1375,31 +1433,37 @@ async function runImageOcr(id){
  }catch(e){alert(e.message)}
 }
 async function runAiImage(id){
- const status=await api("/api/ai/ollama");
- if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
- const defaultModel=status.default_model||status.models[0]||"";
- const model=prompt("Choose an Ollama vision model. Installed models:\\n"+status.models.join("\\n"),defaultModel);
- if(model===null)return;
- if(!model.trim())return;
- if(!confirm("Analyse this image using a local vision model? The image file will not be changed."))return;
+ const settings=await api("/api/ai/provider");
+ if(settings.provider!=="local"&&!confirm("This will send the selected image to Google Gemini for analysis. Continue?"))return;
+ let model="";
+ if(settings.provider==="local"){
+  const status=await api("/api/ai/ollama");
+  if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
+  model=prompt("Choose an Ollama vision model. Installed models:\n"+status.models.join("\n"),status.default_model||status.models[0]||"");
+  if(model===null||!model.trim())return;
+ }
+ if(!confirm("Analyse this image using the selected AI provider? The image file will not be changed."))return;
  try{
-  const d=await api("/api/files/"+id+"/identify-image?model="+encodeURIComponent(model.trim()),{method:"POST"});
+  const d=await api("/api/files/"+id+"/identify-image?model="+encodeURIComponent(model),{method:"POST"});
   const s=d.suggestion;
-  alert("Image analysis (confidence "+Math.round(s.confidence*100)+"%)\\nImage type: "+(s.image_type||"Unknown")+"\\nCategory: "+(s.category||"Unknown")+"\\nCircuit name: "+(s.circuit_name||"Not identified")+"\\nCircuit type: "+(s.circuit_type||"")+"\\nPurpose: "+(s.circuit_purpose||"")+"\\nMajor components: "+((s.major_components||[]).join(", ")||"Not clear")+"\\nInput / output: "+(s.input_output||"Not clear")+"\\nSuggested filename: "+(s.suggested_filename||s.title||"Needs review")+"\\nVisible labels: "+((s.visible_labels||[]).join(", ")||"None read") +"\\n\\n"+(s.reasoning||""));
+  alert("AI suggestion via "+(d.provider||"AI")+" (confidence "+Math.round(s.confidence*100)+"%)\nImage type: "+(s.image_type||"Unknown")+"\nCategory: "+(s.category||"Unknown")+"\nCircuit name: "+(s.circuit_name||"Not identified")+"\nCircuit type: "+(s.circuit_type||"")+"\nPurpose: "+(s.circuit_purpose||"")+"\nMajor components: "+((s.major_components||[]).join(", ")||"Not clear")+"\nInput / output: "+(s.input_output||"Not clear")+"\nSuggested filename: "+(s.suggested_filename||s.title||"Needs review")+"\nVisible labels: "+((s.visible_labels||[]).join(", ")||"None read")+"\n\n"+(s.reasoning||"")+(d.fallback_reason?"\n\nGemini unavailable; local fallback used: "+d.fallback_reason:""));
  }catch(e){alert(e.message)}
 }
 async function runAiIdentify(id){
- const status=await api("/api/ai/ollama");
- if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
- const defaultModel=status.default_model||status.models[0]||"";
- const model=prompt("Choose a local Ollama model. Installed models:\\n"+status.models.join("\\n"),defaultModel);
- if(model===null)return;
- if(!model.trim()){alert("Enter a model name.");return}
- if(!confirm("Ask the local model to identify this document? Suggestions are saved separately and will not rename or modify files."))return;
+ const settings=await api("/api/ai/provider");
+ if(settings.provider!=="local"&&!confirm("This will send the selected document's extracted/OCR text to Google Gemini for analysis. Continue?"))return;
+ let model="";
+ if(settings.provider==="local"){
+  const status=await api("/api/ai/ollama");
+  if(!status.available){alert("Ollama is not reachable at "+status.url+". Start Ollama first.");return}
+  model=prompt("Choose a local Ollama model. Installed models:\n"+status.models.join("\n"),status.default_model||status.models[0]||"");
+  if(model===null||!model.trim())return;
+ }
+ if(!confirm("Ask the selected AI provider to identify this document? Suggestions are saved separately and will not rename or modify files."))return;
  try{
-  const d=await api("/api/files/"+id+"/identify?model="+encodeURIComponent(model.trim()),{method:"POST"});
+  const d=await api("/api/files/"+id+"/identify?model="+encodeURIComponent(model),{method:"POST"});
   const s=d.suggestion;
-  alert("AI suggestion (confidence "+Math.round(s.confidence*100)+"%)\\nTitle: "+s.title+"\\nAuthor: "+s.author+"\\nPublisher: "+s.publisher+"\\nEdition: "+s.edition+"\\nLanguage: "+s.language+"\\nCategory: "+s.category+"\\n\\n"+s.reasoning);
+  alert("AI suggestion via "+(d.provider||"AI")+" (confidence "+Math.round(s.confidence*100)+"%)\nTitle: "+s.title+"\nAuthor: "+s.author+"\nPublisher: "+s.publisher+"\nEdition: "+s.edition+"\nLanguage: "+s.language+"\nCategory: "+s.category+"\n\n"+s.reasoning+(d.fallback_reason?"\n\nGemini unavailable; local fallback used: "+d.fallback_reason:""));
  }catch(e){alert(e.message)}
 }
 async function runOcr(id){
@@ -1466,6 +1530,53 @@ document.getElementById("aiSetupRetry").onclick=async()=>{
  try{await api("/api/ai/setup/start",{method:"POST"});await refreshAiSetup()}catch(e){alert(e.message)}
 };
 refreshAiSetup();setInterval(refreshAiSetup,2500);
+
+async function refreshAIProvider(){
+ try{
+  const s=await api("/api/ai/provider");
+  document.getElementById("aiProvider").value=s.provider;
+  document.getElementById("geminiModel").value=s.model||"gemini-helium";
+  document.getElementById("providerKeyStatus").textContent=s.has_api_key?"Gemini key saved":"Gemini key not set";
+  document.getElementById("providerKeyHint").textContent=s.has_api_key?"API key saved securely on this computer. Enter a new key only to replace it.":"No API key saved yet.";
+ }catch(e){document.getElementById("providerKeyStatus").textContent=e.message}
+}
+document.getElementById("saveAIProvider").onclick=async()=>{
+ const provider=document.getElementById("aiProvider").value;
+ const model=document.getElementById("geminiModel").value.trim()||"gemini-helium";
+ const key=document.getElementById("geminiApiKey").value;
+ const message=document.getElementById("providerMessage");
+ try{
+  const saved=await api("/api/ai/provider",{method:"POST",body:JSON.stringify({provider,model,api_key:key||null})});
+  document.getElementById("geminiApiKey").value="";
+  message.textContent="Saved. Provider: "+saved.provider+". "+(saved.has_api_key?"Gemini key is stored locally.":"No Gemini key is stored.");
+  await refreshAIProvider();
+ }catch(e){message.textContent="Could not save: "+e.message}
+};
+document.getElementById("testGemini").onclick=async()=>{
+ const message=document.getElementById("providerMessage");
+ try{
+  const key=document.getElementById("geminiApiKey").value;
+  if(key){
+   await api("/api/ai/provider",{method:"POST",body:JSON.stringify({provider:document.getElementById("aiProvider").value,model:document.getElementById("geminiModel").value.trim()||"gemini-helium",api_key:key})});
+   document.getElementById("geminiApiKey").value="";
+  }
+  message.textContent="Testing Gemini connection…";
+  const result=await api("/api/ai/provider/test",{method:"POST"});
+  message.textContent=result.message+" Model: "+result.model;
+  await refreshAIProvider();
+ }catch(e){message.textContent="Gemini test failed: "+e.message}
+};
+document.getElementById("removeGeminiKey").onclick=async()=>{
+ if(!confirm("Remove the Gemini API key saved on this computer?"))return;
+ try{
+  await api("/api/ai/provider",{method:"POST",body:JSON.stringify({provider:"local",remove_api_key:true})});
+  document.getElementById("geminiApiKey").value="";
+  document.getElementById("providerMessage").textContent="Saved Gemini API key removed. Local AI selected.";
+  await refreshAIProvider();
+ }catch(e){alert(e.message)}
+};
+refreshAIProvider();
+
 async function loadDriveStatus(){try{const d=await api("/api/drives");document.getElementById("driveStatus").innerHTML=d.length?d.map(x=>'<div class="item"><strong>'+esc(x.label||x.path)+'</strong> · <span class="'+(x.is_available?'status':'muted')+'">'+(x.is_available?'Available':'Disconnected')+'</span><div class="muted">'+esc(x.collection_name)+' · Last scan: '+esc(x.last_scan_status||'Never')+'</div><div class="muted" style="overflow-wrap:anywhere">'+esc(x.path)+'</div></div>').join(""):'No drives registered.'}catch(e){document.getElementById("driveStatus").textContent=e.message}}
 async function advancedRequest(url,opts){const out=document.getElementById("advancedOutput");out.textContent="Working…";try{const d=await api(url,opts);out.textContent=JSON.stringify(d,null,2);return d}catch(e){out.textContent="Error: "+e.message;throw e}}
 document.getElementById("setupChecklist").onclick=()=>advancedRequest("/api/setup/status");
