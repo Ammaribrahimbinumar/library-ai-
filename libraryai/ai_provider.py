@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import ctypes
 import json
 import os
 import tempfile
@@ -53,6 +54,49 @@ def _write_settings(data: dict) -> None:
             pass
 
 
+def _protect_secret(secret: str) -> str:
+    raw = secret.encode("utf-8")
+    if os.name == "nt":
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.c_ulong), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+        source_buffer = ctypes.create_string_buffer(raw)
+        source = DATA_BLOB(len(raw), ctypes.cast(source_buffer, ctypes.POINTER(ctypes.c_ubyte)))
+        protected = DATA_BLOB()
+        crypt32 = ctypes.windll.crypt32
+        if not crypt32.CryptProtectData(ctypes.byref(source), "LibraryAI Gemini API key",
+                                        None, None, None, 0, ctypes.byref(protected)):
+            raise OSError("Windows could not protect the Gemini API key with DPAPI.")
+        try:
+            encrypted = ctypes.string_at(protected.pbData, protected.cbData)
+            return "dpapi:" + base64.b64encode(encrypted).decode("ascii")
+        finally:
+            ctypes.windll.kernel32.LocalFree(protected.pbData)
+    return "local:" + base64.b64encode(raw).decode("ascii")
+
+
+def _unprotect_secret(value: str) -> str:
+    if value.startswith("dpapi:"):
+        if os.name != "nt":
+            raise ValueError("This Gemini key was protected on another Windows account or computer.")
+        encrypted = base64.b64decode(value[6:], validate=True)
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.c_ulong), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+        encrypted_buffer = ctypes.create_string_buffer(encrypted)
+        source = DATA_BLOB(len(encrypted), ctypes.cast(encrypted_buffer, ctypes.POINTER(ctypes.c_ubyte)))
+        plain = DATA_BLOB()
+        crypt32 = ctypes.windll.crypt32
+        if not crypt32.CryptUnprotectData(ctypes.byref(source), None, None, None, None, 0, ctypes.byref(plain)):
+            raise ValueError("Windows could not decrypt the saved Gemini API key. Please enter it again.")
+        try:
+            return ctypes.string_at(plain.pbData, plain.cbData).decode("utf-8")
+        finally:
+            ctypes.windll.kernel32.LocalFree(plain.pbData)
+    if value.startswith("local:"):
+        return base64.b64decode(value[6:], validate=True).decode("utf-8")
+    # Migrate an earlier unencrypted local settings file on next save.
+    return value
+
+
 def provider_settings() -> dict:
     data = _read_settings()
     provider = data.get("provider", "local")
@@ -81,7 +125,7 @@ def save_provider_settings(provider: str, model: str = DEFAULT_GEMINI_MODEL,
         if key:
             if len(key) > 500:
                 raise ValueError("The API key is too long.")
-            data["api_key"] = key
+            data["api_key"] = _protect_secret(key)
     if remove_api_key:
         data.pop("api_key", None)
     if provider in {"gemini", "hybrid"} and not str(data.get("api_key") or "").strip():
@@ -91,7 +135,8 @@ def save_provider_settings(provider: str, model: str = DEFAULT_GEMINI_MODEL,
 
 
 def _api_key() -> str:
-    key = str(_read_settings().get("api_key") or "").strip()
+    stored = str(_read_settings().get("api_key") or "").strip()
+    key = _unprotect_secret(stored) if stored else ""
     if not key:
         raise ValueError("Gemini API key is not configured. Open AI Provider Settings and save your key.")
     return key
