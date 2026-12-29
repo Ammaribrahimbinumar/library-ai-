@@ -7,7 +7,7 @@ import pytesseract
 from PIL import Image
 
 from .ocr import _configure_tesseract, ocr_status
-from .ollama import identify_document
+from .ai_provider import identify_document
 
 
 def identify_book_pdf(path: Path, model: str | None = None, max_pages: int = 12) -> dict:
