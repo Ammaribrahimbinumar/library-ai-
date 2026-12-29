@@ -102,9 +102,7 @@ def prompt_organise_preview(payload: PromptPlan):
 Return ONLY JSON: {"categories":["relative/folder"],"moves":[{"file_id":integer,"folder":"relative/folder","confidence":0.0,"reason":"short"}]}.
 Every file must appear exactly once. Use only category paths that you define. Keep uncertain files in a clearly named Review/Unsorted folder. Never invent metadata. Paths must be relative and must not contain '..'. Do not rename files.
 USER INSTRUCTIONS:
-""" + payload.prompt + "
-INDEXED FILES:
-"
+""" + payload.prompt + "\nINDEXED FILES:\n"
     categories, moves, providers, models = [], [], [], []
     try:
         # Small batches keep JSON responses within provider output-token limits.
