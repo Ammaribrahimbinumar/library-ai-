@@ -25,3 +25,4 @@ def test_save_and_read_provider_settings(tmp_path, monkeypatch):
     raw = (tmp_path / "ai_provider.json").read_text(encoding="utf-8")
     assert "test-secret" not in raw
     assert "api_key" in raw
+    assert ai_provider._api_key() == "test-secret"
