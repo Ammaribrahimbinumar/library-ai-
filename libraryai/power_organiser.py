@@ -176,8 +176,8 @@ def prompt_organise_apply(payload: ApplyMoves):
 
 def clean_filename(name: str) -> str:
     stem=unquote(Path(name).stem).replace("+"," ").replace("_"," ")
-    stem=re.sub(r"[\\[\\]{}()]+"," ",stem)
-    stem=re.sub(r"\\s+"," ",stem).strip(" .-_")
+    stem=re.sub(r"[\[\]{}()]+," ",stem)
+    stem=re.sub(r"\s+"," ",stem).strip(" .-_")
     stem=INVALID.sub(" ",stem)
     stem=re.sub(r"\\s+"," ",stem).strip(" .")
     if not stem: stem="Untitled"
